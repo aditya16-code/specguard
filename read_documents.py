@@ -1,6 +1,9 @@
 from pathlib import Path
 import json
 from rank_bm25 import BM25Okapi
+import faiss
+import numpy as np
+from sentence_transformers import CrossEncoder, SentenceTransformer
 
 
 def parse_document(path):
@@ -70,6 +73,63 @@ for doc in current_documents:
 tokenized_chunks = [tokenize(chunk["text"]) for chunk in all_chunks]
 bm25 = BM25Okapi(tokenized_chunks)
 
+embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+chunk_embeddings = embedding_model.encode(
+    [chunk["text"] for chunk in all_chunks],
+    normalize_embeddings=True,
+).astype("float32")
+
+vector_index = faiss.IndexFlatIP(chunk_embeddings.shape[1])
+vector_index.add(chunk_embeddings)
+
+
+def vector_search(question, top_k=2):
+    question_embedding = embedding_model.encode(
+        [question], normalize_embeddings=True
+    ).astype("float32")
+    scores, indexes = vector_index.search(question_embedding, top_k)
+    return [
+        (all_chunks[index], float(scores[0][rank]))
+        for rank, index in enumerate(indexes[0])
+    ]
+
+
+def hybrid_search(question, top_k=2):
+    bm25_scores = bm25.get_scores(tokenize(question))
+    bm25_ranking = sorted(
+        range(len(all_chunks)), key=lambda i: bm25_scores[i], reverse=True
+    )
+
+    question_embedding = embedding_model.encode(
+        [question], normalize_embeddings=True
+    ).astype("float32")
+    _, vector_indexes = vector_index.search(
+        question_embedding, len(all_chunks)
+    )
+    vector_ranking = list(vector_indexes[0])
+
+    fused_scores = {}
+    for ranking in (bm25_ranking, vector_ranking):
+        for rank, index in enumerate(ranking):
+            fused_scores[index] = fused_scores.get(index, 0) + 1 / (60 + rank + 1)
+
+    best_indexes = sorted(
+        fused_scores, key=lambda i: fused_scores[i], reverse=True
+    )[:top_k]
+    return [(all_chunks[index], fused_scores[index]) for index in best_indexes]
+
+
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+
+
+def rerank(question, candidates, top_k=2):
+    pairs = [(question, chunk["text"]) for chunk, _ in candidates]
+    scores = reranker.predict(pairs)
+    ranked = sorted(
+        zip(candidates, scores), key=lambda item: item[1], reverse=True
+    )
+    return [(chunk, float(score)) for (chunk, _), score in ranked[:top_k]]
+
 question = "What is the return window?"
 
 def verify_citation(quote, chunk_text):
@@ -104,3 +164,17 @@ def answer_question(question):
 
 print(json.dumps(answer_question("What is the return window?"), indent=2))
 print(json.dumps(answer_question("What is the salary of the CEO?"), indent=2))
+
+semantic_question = "How many days do I have to send the product back?"
+print("Vector search:", semantic_question)
+for chunk, score in vector_search(semantic_question):
+    print(round(score, 3), "|", chunk["title"], "|", chunk["text"])
+
+print("Hybrid search:", semantic_question)
+for chunk, score in hybrid_search(semantic_question):
+    print(round(score, 4), "|", chunk["title"], "|", chunk["text"])
+
+print("Reranked:", semantic_question)
+candidates = hybrid_search(semantic_question, top_k=len(all_chunks))
+for chunk, score in rerank(semantic_question, candidates):
+    print(round(score, 3), "|", chunk["title"], "|", chunk["text"])
