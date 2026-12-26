@@ -25,18 +25,50 @@ answers **15 days** with a verified citation from v2.0 — never the stale 30.
    Reciprocal Rank Fusion.
 4. **Cross-encoder reranking** — a cross-encoder reads the question and each
    candidate together and re-orders them for precision.
-5. **Citation verification** — backend code checks that the quoted text
+5. **LLM generation** — Gemini answers using only the retrieved chunk and
+   returns structured JSON (`answerable`, `answer`, `quote`), validated
+   against a Pydantic schema. Malformed output triggers a retry instead of
+   a crash; transient API errors are retried with backoff.
+6. **Citation verification** — backend code checks that the quoted text
    actually exists in the source chunk. No unverified quotes.
-6. **Abstention** — if the documents don't contain the answer, SpecGuard says
-   "I don't know" instead of hallucinating.
+7. **Two-layer abstention** — a reranker score threshold stops unrelated
+   questions before the LLM call, and the LLM's `answerable` flag stops
+   similar-looking questions whose answer is not in the documents. SpecGuard
+   says "I don't know" instead of hallucinating.
+
+## API
+
+FastAPI backend (`main.py`):
+
+- `GET /health` — returns `{"status": "ok"}`
+- `POST /ask` — body `{"question": "..."}`, returns the answer with its
+  citation, section, document version, and `verified` flag
+
+Run it with:
+
+```bash
+uvicorn main:app --reload
+```
+
+Then open `http://127.0.0.1:8000/docs` to try the endpoints.
+Requires a `GEMINI_API_KEY` in a local `.env` file.
+
+## Evaluation
+
+A golden dataset (`golden_dataset.json`) of answerable, stale-version-trap,
+and should-abstain questions over the sample refund and leave policies.
+Current score: **17/17** (run `python read_documents.py`).
 
 ## Tech stack
 
 Python · rank-bm25 · sentence-transformers (`all-MiniLM-L6-v2`) · FAISS ·
-cross-encoder (`ms-marco-MiniLM-L-6-v2`)
+cross-encoder (`ms-marco-MiniLM-L-6-v2`) · Gemini (`gemini-2.5-flash`) ·
+Pydantic · FastAPI
 
 ## Status
 
-🚧 Under construction — core retrieval pipeline working
-(version filter → chunking → hybrid search → reranking → verified citation).
-Next: LLM generation with structured output, RAGAS evaluation, FastAPI backend.
+🚧 Under construction — full pipeline working end to end
+(version filter → chunking → hybrid search → reranking → LLM generation →
+verified citation → FastAPI), scoring 17/17 on the current golden dataset.
+Next: expand the dataset to 25–30 questions, automated tests, RAGAS
+evaluation, PDF ingestion, pgvector.

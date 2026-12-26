@@ -8,6 +8,7 @@ import os
 import time
 from dotenv import load_dotenv
 from google import genai
+from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -145,6 +146,12 @@ def verify_citation(quote, chunk_text):
     return clean_quote in clean_chunk
 
 
+class LLMAnswer(BaseModel):
+    answerable: bool
+    answer: str | None
+    quote: str | None
+
+
 def generate_answer(question, chunk_text):
     prompt = f"""Answer the question using ONLY the document text below.
 Reply in JSON format with exactly three fields:
@@ -164,7 +171,8 @@ Question: {question}"""
                 contents=prompt,
                 config={"response_mime_type": "application/json"},
             )
-            return json.loads(response.text)
+            parsed = LLMAnswer.model_validate_json(response.text)
+            return parsed.model_dump()
         except Exception as error:
             if attempt == 2:
                 raise
@@ -235,3 +243,4 @@ def evaluate():
 
 if __name__ == "__main__":
     evaluate()
+
