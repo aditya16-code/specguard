@@ -147,9 +147,10 @@ def verify_citation(quote, chunk_text):
 
 def generate_answer(question, chunk_text):
     prompt = f"""Answer the question using ONLY the document text below.
-Reply in JSON format with exactly two fields:
-"answer": your answer in your own words
-"quote": the exact sentence from the document that supports your answer, copied word for word
+Reply in JSON format with exactly three fields:
+"answerable": true if the document contains the answer, false if it does not
+"answer": your answer in your own words, or null if not answerable
+"quote": the exact sentence from the document that supports your answer, copied word for word, or null if not answerable
 
 Document:
 {chunk_text}
@@ -185,6 +186,16 @@ def answer_question(question):
         }
 
     generated = generate_answer(question, best_chunk["text"])
+
+    if not generated.get("answerable"):
+        return {
+            "question": question,
+            "answer": "I don't know. The documents do not contain this information.",
+            "citation": None,
+            "verified": False,
+            "rerank_score": round(best_score, 3),
+        }
+
     quote = generated["quote"]
     verified = verify_citation(quote, best_chunk["text"])
 

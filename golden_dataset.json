@@ -1,12 +1,107 @@
 [
-  {"question": "What is the return window?", "expected_contains": "15", "should_answer": true},
-  {"question": "How many days do I have to send the product back?", "expected_contains": "15", "should_answer": true},
-  {"question": "Within how many days can customers return a product?", "expected_contains": "15", "should_answer": true},
-  {"question": "How long does a refund take?", "expected_contains": "5", "should_answer": true},
-  {"question": "When will I get my money back?", "expected_contains": ["5", "five"], "should_answer": true},
-  {"question": "Where is the refund sent?", "expected_contains": "payment method", "should_answer": true},
-  {"question": "What is the salary of the CEO?", "expected_contains": null, "should_answer": false},
-  {"question": "What is the warranty period?", "expected_contains": null, "should_answer": false},
-  {"question": "Do you offer free shipping?", "expected_contains": null, "should_answer": false},
-  {"question": "What is the company address?", "expected_contains": null, "should_answer": false}
+  {
+    "question": "What is the return window?",
+    "expected_contains": "15",
+    "should_answer": true
+  },
+  {
+    "question": "How many days do I have to send the product back?",
+    "expected_contains": "15",
+    "should_answer": true
+  },
+  {
+    "question": "Within how many days can customers return a product?",
+    "expected_contains": "15",
+    "should_answer": true
+  },
+  {
+    "question": "How long does a refund take?",
+    "expected_contains": "5",
+    "should_answer": true
+  },
+  {
+    "question": "When will I get my money back?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "Where is the refund sent?",
+    "expected_contains": "payment method",
+    "should_answer": true
+  },
+  {
+    "question": "What is the salary of the CEO?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "What is the warranty period?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "Do you offer free shipping?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "What is the company address?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "How many days of annual leave do employees get?",
+    "expected_contains": [
+      "24",
+      "twenty-four",
+      "twenty four"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "How many sick leaves are allowed per year?",
+    "expected_contains": [
+      "12",
+      "twelve"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "How many days in advance should I apply for leave?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "Can I work from home?",
+    "expected_contains": [
+      "2",
+      "two"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "How much vacation time do I get every year?",
+    "expected_contains": [
+      "24",
+      "twenty-four",
+      "twenty four"
+    ],
+    "should_answer": true
+  },
+  {
+    "question": "What is the maternity leave policy?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "How many public holidays are there?",
+    "expected_contains": null,
+    "should_answer": false
+  }
 ]
