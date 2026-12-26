@@ -1,0 +1,12 @@
+[
+  {"question": "What is the return window?", "expected_contains": "15", "should_answer": true},
+  {"question": "How many days do I have to send the product back?", "expected_contains": "15", "should_answer": true},
+  {"question": "Within how many days can customers return a product?", "expected_contains": "15", "should_answer": true},
+  {"question": "How long does a refund take?", "expected_contains": "5", "should_answer": true},
+  {"question": "When will I get my money back?", "expected_contains": ["5", "five"], "should_answer": true},
+  {"question": "Where is the refund sent?", "expected_contains": "payment method", "should_answer": true},
+  {"question": "What is the salary of the CEO?", "expected_contains": null, "should_answer": false},
+  {"question": "What is the warranty period?", "expected_contains": null, "should_answer": false},
+  {"question": "Do you offer free shipping?", "expected_contains": null, "should_answer": false},
+  {"question": "What is the company address?", "expected_contains": null, "should_answer": false}
+]

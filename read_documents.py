@@ -5,6 +5,7 @@ import faiss
 import numpy as np
 from sentence_transformers import CrossEncoder, SentenceTransformer
 import os
+import time
 from dotenv import load_dotenv
 from google import genai
 
@@ -155,24 +156,32 @@ Document:
 
 Question: {question}"""
 
-    response = llm_client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config={"response_mime_type": "application/json"},
-    )
-    return json.loads(response.text)
+    for attempt in range(3):
+        try:
+            response = llm_client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            return json.loads(response.text)
+        except Exception as error:
+            if attempt == 2:
+                raise
+            print("LLM busy, retrying...", error)
+            time.sleep(5 * (attempt + 1))
 
 
 def answer_question(question):
     candidates = hybrid_search(question, top_k=len(all_chunks))
     best_chunk, best_score = rerank(question, candidates, top_k=1)[0]
 
-    if best_score < 0:
+    if best_score < -5:
         return {
             "question": question,
             "answer": "I don't know. The documents do not contain this information.",
             "citation": None,
             "verified": False,
+            "rerank_score": round(best_score, 3),
         }
 
     generated = generate_answer(question, best_chunk["text"])
@@ -196,19 +205,22 @@ def answer_question(question):
         "verified": True,
     }
 
-print(json.dumps(answer_question("What is the return window?"), indent=2))
-print(json.dumps(answer_question("What is the salary of the CEO?"), indent=2))
+def evaluate():
+    dataset = json.loads(Path("golden_dataset.json").read_text(encoding="utf-8"))
+    passed = 0
+    for item in dataset:
+        result = answer_question(item["question"])
+        if item["should_answer"]:
+            expected = item["expected_contains"]
+            if isinstance(expected, str):
+                expected = [expected]
+            ok = result["verified"] and any(word.lower() in result["answer"].lower() for word in expected)
+        else:
+            ok = not result["verified"]
+        passed += ok
+        print("PASS" if ok else "FAIL", "|", item["question"], "|", result.get("rerank_score", "-"), "|", result["answer"])
+    print(f"Score: {passed}/{len(dataset)}")
 
-semantic_question = "How many days do I have to send the product back?"
-print("Vector search:", semantic_question)
-for chunk, score in vector_search(semantic_question):
-    print(round(score, 3), "|", chunk["title"], "|", chunk["text"])
 
-print("Hybrid search:", semantic_question)
-for chunk, score in hybrid_search(semantic_question):
-    print(round(score, 4), "|", chunk["title"], "|", chunk["text"])
-
-print("Reranked:", semantic_question)
-candidates = hybrid_search(semantic_question, top_k=len(all_chunks))
-for chunk, score in rerank(semantic_question, candidates):
-    print(round(score, 3), "|", chunk["title"], "|", chunk["text"])
+if __name__ == "__main__":
+    evaluate()
