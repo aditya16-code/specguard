@@ -16,7 +16,7 @@
   },
   {
     "question": "How long does a refund take?",
-    "expected_contains": "5",
+    "expected_contains": ["5", "five"],
     "should_answer": true
   },
   {
@@ -101,6 +101,56 @@
   },
   {
     "question": "How many public holidays are there?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "What is the meal allowance per day during business travel?",
+    "expected_contains": ["800", "eight hundred"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the hotel expense limit per night?",
+    "expected_contains": ["5000", "5,000", "five thousand"],
+    "should_answer": true
+  },
+  {
+    "question": "Within how many days must I submit an expense claim?",
+    "expected_contains": ["15", "fifteen"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the daily food budget on a business trip?",
+    "expected_contains": ["800", "eight hundred"],
+    "should_answer": true
+  },
+  {
+    "question": "I stayed in a hotel during an office trip. How much can I claim per night?",
+    "expected_contains": ["5000", "5,000", "five thousand"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the cab fare limit per trip?",
+    "expected_contains": ["1000", "1,000", "one thousand"],
+    "should_answer": true
+  },
+  {
+    "question": "Khana khane ke liye roz kitna allowance milta hai travel mein?",
+    "expected_contains": ["800", "eight hundred"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the flight ticket budget for business travel?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "Do employees get a gym membership allowance?",
+    "expected_contains": null,
+    "should_answer": false
+  },
+  {
+    "question": "What is the laptop reimbursement policy?",
     "expected_contains": null,
     "should_answer": false
   }
