@@ -55,9 +55,17 @@ Requires a `GEMINI_API_KEY` in a local `.env` file.
 
 ## Evaluation
 
-A golden dataset (`golden_dataset.json`) of answerable, stale-version-trap,
-and should-abstain questions over the sample refund and leave policies.
-Current score: **17/17** (run `python read_documents.py`).
+A golden dataset (`golden_dataset.json`) of 27 answerable, stale-version-trap,
+semantic-paraphrase, and should-abstain questions over the sample refund,
+leave, and expense policies. Current score: **25/27** (run
+`python read_documents.py`). One failure was an overly strict expected-answer
+check (fixed, to be re-confirmed on the next run); the other is a known
+limitation — Hinglish queries abstain because the retrieval models are
+English-only.
+
+Unit tests (`tests/test_specguard.py`, run `pytest -v`) cover version
+filtering, stale-number exclusion, citation verification, stopword removal,
+semantic retrieval, abstention, and Pydantic schema validation: **9 passed**.
 
 ## Tech stack
 
@@ -69,6 +77,6 @@ Pydantic · FastAPI
 
 🚧 Under construction — full pipeline working end to end
 (version filter → chunking → hybrid search → reranking → LLM generation →
-verified citation → FastAPI), scoring 17/17 on the current golden dataset.
-Next: expand the dataset to 25–30 questions, automated tests, RAGAS
-evaluation, PDF ingestion, pgvector.
+verified citation → FastAPI), scoring 25/27 on the golden dataset with
+9 unit tests passing.
+Next: RAGAS evaluation, PDF ingestion, pgvector, multilingual retrieval.
