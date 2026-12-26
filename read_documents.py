@@ -4,6 +4,12 @@ from rank_bm25 import BM25Okapi
 import faiss
 import numpy as np
 from sentence_transformers import CrossEncoder, SentenceTransformer
+import os
+from dotenv import load_dotenv
+from google import genai
+
+load_dotenv()
+llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 
 def parse_document(path):
@@ -138,13 +144,30 @@ def verify_citation(quote, chunk_text):
     return clean_quote in clean_chunk
 
 
-def answer_question(question):
-    scores = bm25.get_scores(tokenize(question))
-    best_index = scores.argmax()
-    best_score = scores[best_index]
-    best_chunk = all_chunks[best_index]
+def generate_answer(question, chunk_text):
+    prompt = f"""Answer the question using ONLY the document text below.
+Reply in JSON format with exactly two fields:
+"answer": your answer in your own words
+"quote": the exact sentence from the document that supports your answer, copied word for word
 
-    if best_score <= 0:
+Document:
+{chunk_text}
+
+Question: {question}"""
+
+    response = llm_client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config={"response_mime_type": "application/json"},
+    )
+    return json.loads(response.text)
+
+
+def answer_question(question):
+    candidates = hybrid_search(question, top_k=len(all_chunks))
+    best_chunk, best_score = rerank(question, candidates, top_k=1)[0]
+
+    if best_score < 0:
         return {
             "question": question,
             "answer": "I don't know. The documents do not contain this information.",
@@ -152,14 +175,25 @@ def answer_question(question):
             "verified": False,
         }
 
-    quote = best_chunk["text"]
+    generated = generate_answer(question, best_chunk["text"])
+    quote = generated["quote"]
+    verified = verify_citation(quote, best_chunk["text"])
+
+    if not verified:
+        return {
+            "question": question,
+            "answer": "I don't know. The citation could not be verified.",
+            "citation": quote,
+            "verified": False,
+        }
+
     return {
         "question": question,
-        "answer": best_chunk["text"],
+        "answer": generated["answer"],
         "citation": quote,
         "section": best_chunk["title"],
         "version": best_chunk["version"],
-        "verified": verify_citation(quote, best_chunk["text"]),
+        "verified": True,
     }
 
 print(json.dumps(answer_question("What is the return window?"), indent=2))
