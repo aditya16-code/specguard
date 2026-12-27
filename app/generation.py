@@ -13,8 +13,10 @@ llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 
 def verify_citation(quote, chunk_text):
-    clean_quote = " ".join(quote.lower().split())
-    clean_chunk = " ".join(chunk_text.lower().split())
+    # Compare letters and digits only, so PDF spacing/punctuation quirks
+    # like "Minimum95%" vs "Minimum 95%" do not reject a real quote.
+    clean_quote = "".join(ch for ch in quote.lower() if ch.isalnum())
+    clean_chunk = "".join(ch for ch in chunk_text.lower() if ch.isalnum())
     return clean_quote in clean_chunk
 
 

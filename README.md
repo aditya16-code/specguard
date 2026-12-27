@@ -94,6 +94,21 @@ same dataset, and 17 of its 25 answerable responses (68%) contained
 conflicting old and new values. SpecGuard scored **35/36 (97.2%)** with
 zero conflicting or stale answers — a 30.6 percentage-point improvement.
 
+Version-purity check (`python -m app.pydantic_compare`): 20 questions on real
+Pydantic v1.10 → v2.x breaking changes, scored for version purity — the
+current v2 API must be present and the deprecated v1 API absent. SpecGuard:
+**19/20 (95%)**, every answer single-version with a verified citation (the
+one miss was wording, the answer was correct). Naive RAG: **4/20 (20%)** —
+it leaked deprecated v1 APIs into most answers. Latency on 3 questions:
+SpecGuard 7.45s average vs naive 0.98s; retrieval itself is under a second,
+generation with larger verified context dominates. Correctness is traded
+for latency, honestly measured.
+
+Real-document check (`python -m app.sop_compare`): 12 questions on a real
+institute hostel SOP PDF. SpecGuard 11/12 with verified citations, naive
+RAG 12/12 by answer content; SpecGuard's one miss was a citation rejected
+over PDF text spacing (`Minimum95%`), fixed by normalizing the verifier.
+
 Long-document check: a 10-page hostel SOP sample PDF
 (`sample_data/hostel_sop_sample.pdf`) with long sections was also tested.
 SpecGuard answered questions from deep inside sections with verified

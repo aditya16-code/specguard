@@ -33,5 +33,12 @@
     "version": "v1.0",
     "effective_date": "2026-01-01",
     "status": "active"
+  },
+  "hostelers_sop.pdf": {
+    "doc_id": "psit-hostel-sop",
+    "title": "PSIT Hostel SOP",
+    "version": "v1.0",
+    "effective_date": "2026-01-01",
+    "status": "active"
   }
 }
