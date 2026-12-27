@@ -30,14 +30,25 @@ def verify_citation(quote, chunk_text):
     if len(quote_tokens) < 3:
         return False
     chunk_tokens = _tokens(chunk_text)
-    # Also allow merged tokens: "minimum95" should match ["minimum", "95"]
-    merged_chunk = "".join(chunk_tokens)
+    # Exact token sequence first: numbers stay intact ("15" != "150", "1.5")
+    n = len(quote_tokens)
+    for i in range(len(chunk_tokens) - n + 1):
+        if chunk_tokens[i:i + n] == quote_tokens:
+            return True
+    # Fallback for PDF spacing quirks: "Minimum95%" vs "Minimum 95%".
+    # Only when the quote mixes letters and digits, and the merged form
+    # is not a substring of a longer number.
     merged_quote = "".join(quote_tokens)
-    if merged_quote in merged_chunk and any(ch.isalpha() for ch in merged_quote):
-        # Guard against pure-number merges like 15 inside 150
-        if merged_quote.isdigit():
-            return quote_tokens[0] in chunk_tokens
-        return True
+    merged_chunk = "".join(chunk_tokens)
+    if any(ch.isalpha() for ch in merged_quote) and any(ch.isdigit() for ch in merged_quote):
+        start = merged_chunk.find(merged_quote)
+        while start != -1:
+            before = merged_chunk[start - 1] if start > 0 else ""
+            after_index = start + len(merged_quote)
+            after = merged_chunk[after_index] if after_index < len(merged_chunk) else ""
+            if not before.isdigit() and not after.isdigit():
+                return True
+            start = merged_chunk.find(merged_quote, start + 1)
     return False
 
 

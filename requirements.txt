@@ -14,4 +14,4 @@ python-docx
 pytest
 ragas
 datasets
-instructor[google-genai]
+instructor[google-genai]  # required at runtime by ragas Gemini judge

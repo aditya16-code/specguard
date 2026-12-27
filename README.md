@@ -19,7 +19,7 @@
 9. [Known Limitations](#9-known-limitations)
 10. [Status](#10-status)
 
-**Headline results (all measured, details in Section 5):** 97.2% vs 66.7% naive baseline on a 36-question golden dataset · 95% vs 20% version purity on 20 real Pydantic breaking changes · RAGAS faithfulness 1.0 (8-question sample) · 14 unit tests passing · 7.45s average latency, honestly reported.
+**Headline results (all measured, details in Section 5):** 97.2% vs 66.7% naive baseline on a 36-question golden dataset · 95% vs 20% version purity on 20 real Pydantic breaking changes · RAGAS faithfulness 1.0 (8-question sample) · 19 unit tests passing · 7.45s average latency, honestly reported.
 
 ---
 
@@ -172,7 +172,7 @@ Retrieval itself is under a second (hybrid search 0.27s, reranking 0.35s); gener
 
 ### 5.6 Unit Tests
 
-14 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
+19 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
 
 ---
 
@@ -198,7 +198,7 @@ specguard/
 │   └── ragas_eval.py        # RAGAS evaluation
 ├── sample_data/             # Versioned policies, SOPs, Pydantic guides, documents.json registry
 └── tests/
-    └── test_specguard.py    # 14 unit tests
+    └── test_specguard.py    # 19 unit tests
 ```
 
 ---
@@ -292,7 +292,7 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 ## 9.2 Reproducing the Numbers
 
 ```bash
-pytest -v                          # 14 unit tests, no LLM calls
+pytest -v                          # 19 unit tests, no LLM calls
 python read_documents.py           # golden dataset, 36 questions
 python -m app.baseline             # naive baseline, same 36 questions
 python -m app.pydantic_compare     # version purity, 20 questions
@@ -318,4 +318,4 @@ Evaluation scripts call Gemini and are paced for free-tier rate limits
 
 ## 10. Status
 
-Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 97.2% vs 66.7% naive baseline on the golden dataset, 95% vs 20% version purity on real Pydantic breaking changes, RAGAS faithfulness 1.0 on an 8-question sample, 14 unit tests passing.
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 97.2% vs 66.7% naive baseline on the golden dataset, 95% vs 20% version purity on real Pydantic breaking changes, RAGAS faithfulness 1.0 on an 8-question sample, 19 unit tests passing.
