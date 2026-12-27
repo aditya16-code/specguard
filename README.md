@@ -88,6 +88,12 @@ RAGAS evaluation (`python -m app.ragas_eval`, Gemini as judge, 8 answerable
 questions): **faithfulness 1.0000, context precision 0.9286, context
 recall 1.0000**.
 
+Baseline comparison (`python -m app.baseline`): a naive RAG system with no
+version filtering and vector-only retrieval scored **24/36 (66.7%)** on the
+same dataset, and 17 of its 25 answerable responses (68%) contained
+conflicting old and new values. SpecGuard scored **35/36 (97.2%)** with
+zero conflicting or stale answers — a 30.6 percentage-point improvement.
+
 ## Tech stack
 
 Python · rank-bm25 · sentence-transformers
@@ -102,4 +108,4 @@ Full pipeline working end to end and containerized
 LLM generation → verified citation → FastAPI → Docker), scoring 35/36 on
 the golden dataset with 14 unit tests passing and RAGAS faithfulness 1.0
 on an 8-question sample.
-Next: naive-RAG baseline comparison.
+Baseline comparison done: 66.7% naive RAG vs 97.2% SpecGuard.
