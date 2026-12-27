@@ -80,6 +80,8 @@ flowchart LR
 
 ---
 
+![SpecGuard architecture](docs/architecture.png)
+
 ## 3. Key Features
 
 ### 3.1 Version Filtering Before Retrieval
@@ -157,6 +159,8 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 ---
 
 ## 5. Evaluation — Measured, Not Claimed
+
+![Evaluation results](docs/evaluation.png)
 
 ### 5.1 Golden Dataset vs Naive Baseline
 
