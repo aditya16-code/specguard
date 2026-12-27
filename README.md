@@ -302,10 +302,14 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 
 ## 9. Known Limitations
 
-- The chunks table is rebuilt on every startup; production ingestion would be separate and incremental.
-- No authentication, no upload endpoint, no OCR for scanned PDFs, no page-number citations yet.
-- Sample and real documents share one index; document scoping is future work.
-- Latency is higher than naive RAG by design; caching and streaming are future optimizations.
+- The chunks table is rebuilt on server startup; production ingestion would be separate and incremental. Documents added through `/ingest` are indexed after a restart.
+- No authentication yet — do not expose the API publicly. No OCR for scanned PDFs and no page-number citations yet.
+- Sample and real documents share one index; document scoping/filtering is future work, so retrieval can mix similar documents.
+- The answer cache is in-memory and per-instance; Redis is the scale-out path. Streaming responses are not implemented, and latency is higher than naive RAG by design (measured in Section 5.5).
+- Historical as-of queries search in memory rather than through pgvector; fine at this scale, not yet optimized for large corpora.
+- Heading detection for PDF/DOCX is heuristic and can mis-split unusual layouts, tables or wrapped headings.
+- Evaluation sets are small (36 / 20 / 12 / 8 questions) and the RAGAS judge is the same model family as the generator; numbers are reported with those caveats.
+- Single-worker assumption: multiple Uvicorn workers would each rebuild the chunks table and desync in-memory chunk IDs.
 
 ---
 
