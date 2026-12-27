@@ -130,8 +130,25 @@ def vector_search(question, top_k=2):
         return _vector_search_memory(question_embedding, top_k)
 
 
+HINGLISH = {
+    "chhutti": "leave", "bimari": "sick", "ghar": "home", "kaam": "work",
+    "khana": "meal food", "kharcha": "expense claim", "aakhri": "deadline",
+    "tareekh": "deadline date", "yatra": "travel", "bima": "insurance",
+    "kahan": "where sent", "bheja": "sent", "saal": "annual year",
+    "roz": "per day daily", "kitna": "how much limit", "kitni": "how many",
+    "paisa": "fare amount", "pehle": "advance before",
+}
+
+
+def expand_query(question):
+    words = question.lower().replace("?", "").split()
+    extra = [HINGLISH[w] for w in words if w in HINGLISH]
+    return question + " " + " ".join(extra) if extra else question
+
+
 def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
     start = time.time()
+    question = expand_query(question)
     pool_chunks = chunks if chunks is not None else all_chunks
     if chunks is None:
         bm25_scores = bm25.get_scores(tokenize(question))
@@ -156,7 +173,7 @@ def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
 
 def rerank(question, candidates, top_k=3):
     start = time.time()
-    pairs = [(question, chunk["text"]) for chunk, _ in candidates]
+    pairs = [(question, chunk["title"] + ": " + chunk["text"]) for chunk, _ in candidates]
     scores = reranker.predict(pairs)
     ranked = sorted(zip(candidates, scores), key=lambda item: item[1], reverse=True)
     last_timings["rerank_ms"] = round((time.time() - start) * 1000, 1)

@@ -201,7 +201,22 @@ Gemini as judge, 8 answerable questions: **faithfulness 1.0000, context precisio
 
 Retrieval itself is under a second (hybrid search 0.27s, reranking 0.35s); generation with larger verified context dominates. Correctness is traded for latency, measured and stated. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
 
-### 5.6 Unit Tests
+### 5.6 Retrieval Evaluation (No LLM Calls)
+
+86 labeled questions (direct, paraphrase, Hinglish and typo variants)
+measured against the expected section, retrieval only:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Recall@3 / Hit@3 | 72.1% | **81.4%** |
+| MRR | 0.690 | **0.814** |
+| Stale-chunk leakage | 0/86 | **0/86** |
+
+The improvement came from inspecting misses: Hinglish query expansion
+("chhutti" also searches "leave") and giving the reranker the section
+title with the chunk text. Reproduce with `python -m app.retrieval_eval`.
+
+### 5.7 Unit Tests
 
 19 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
 
