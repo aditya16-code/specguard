@@ -1,134 +1,236 @@
 # SpecGuard — Version-Aware, Citation-Grounded RAG Engine
 
-A version-aware, citation-grounded RAG engine that prevents stale policy
-answers and unverified hallucinations through metadata filtering, hybrid
-retrieval, cross-encoder reranking, and deterministic citation verification.
+### Retrieval · Verification · Abstention · Evaluation-Engineered GenAI Backend
 
-## Problem
+> **A version-aware RAG engine that answers only from the current version of a document, proves every answer with a code-verified citation, and says "I don't know" instead of hallucinating — built for environments where policies change frequently and wrong answers are costly.**
 
-Enterprise policies, SOPs and API specs update constantly. Normal RAG mixes
-old and new versions into one pool and can return outdated answers or fake
-citations. SpecGuard filters to the active document version *before*
-retrieval, so stale clauses never enter the candidate pool.
+---
 
-Example: Refund Policy v1.0 said 30 days, v2.0 says 15 days. SpecGuard
-answers **15 days** with a verified citation from v2.0 — never the stale 30.
+## 1. Problem Statement
 
-## How it works
+Enterprise policies, SOPs, compliance documents and API specifications update constantly. A normal RAG system mixes old and new versions into one vector pool, retrieves whichever chunk looks similar, and lets the LLM answer freely. That design breaks in three ways:
 
-1. **Ingestion** — Markdown (frontmatter metadata), PDF and DOCX (metadata
-   from a registry file, `sample_data/documents.json`, because real documents
-   carry no frontmatter). A document without registered metadata is skipped,
-   never guessed. Only the active version of each document is searchable.
-2. **Parent-child chunking** — sections split on headings; small child
-   chunks (a sentence or two) are indexed for precise search, while the
-   full parent section is given to the LLM for context. Version metadata
-   travels with every chunk.
-3. **Hybrid search** — BM25 (exact terms, codes, version numbers) + vector
-   search (meaning, via sentence-transformers + PostgreSQL/pgvector), fused
-   with Reciprocal Rank Fusion. Embedding and reranker models are
-   multilingual, so Hinglish questions work against English documents.
-4. **Cross-encoder reranking** — a cross-encoder reads the question and each
-   candidate together and re-orders them for precision. The top 3 chunks go
-   to the LLM as context.
-5. **LLM generation** — Gemini answers using only the retrieved chunks and
-   returns structured JSON (`answerable`, `answer`, `quote`), validated
-   against a Pydantic schema. Malformed output triggers a retry instead of
-   a crash; transient API errors are retried with backoff.
-6. **Citation verification** — backend code checks that the quoted text
-   actually exists in a source chunk. No unverified quotes.
-7. **Two-layer abstention** — a reranker score threshold (tuned on measured
-   scores) stops unrelated questions before the LLM call, and the LLM's
-   `answerable` flag stops similar-looking questions whose answer is not in
-   the documents. SpecGuard says "I don't know" instead of hallucinating.
+### 1.1 Stale-Version Answers
 
-Code layout: `app/ingestion.py`, `app/retrieval.py`, `app/generation.py`,
-`app/evaluation.py`, with FastAPI in `main.py`.
+Refund Policy v1.0 (2025) said a 30-day return window; v2.0 (2026) says 15 days. A naive RAG system holding both versions can answer "30 days", or worse, present both values and leave the decision to the user. Measured in this project: a naive baseline returned conflicting old+new values in **68% of answerable responses** on the golden dataset.
 
-## API
+### 1.2 Unverified Citations
+
+An LLM can quote a sentence that does not exist in the source document. Asking the same LLM "is your quote correct?" is not verification. Without a deterministic check, a fabricated citation looks exactly like a real one.
+
+### 1.3 Hallucinated Answers to Unanswerable Questions
+
+When the document does not contain the answer, a plain RAG chatbot often invents one from a similar-looking chunk. In compliance, HR and legal settings, a confident wrong answer is worse than no answer.
+
+---
+
+## 2. The Solution & Architecture
+
+SpecGuard fixes each failure with a code-enforced rule, not a prompt request:
+
+| Failure in Naive RAG | SpecGuard Solution |
+|---|---|
+| Old and new versions mixed in one pool | **Metadata version filter before retrieval** — only `status: active` documents are indexed, so stale clauses never enter the candidate pool |
+| LLM quotes may be fabricated | **Deterministic citation verification** — backend code checks every quote exists in the retrieved parent section; unverified answers are rejected |
+| Similar-looking question, no real answer | **Two-layer abstention** — reranker score threshold stops unrelated questions before the LLM call; the LLM's `answerable` flag stops the rest |
+| Keyword search misses meaning, vector search misses exact terms | **Hybrid search** — BM25 + multilingual embeddings fused with Reciprocal Rank Fusion, then cross-encoder reranking |
+| Long sections weaken embeddings | **Parent-child chunking** — small child chunks for precise search, full parent section for LLM context |
+| "It works" claimed without proof | **Measured evaluation** — golden dataset, naive baseline, version-purity check, RAGAS, unit tests, latency profiling |
+
+```mermaid
+flowchart LR
+    A[Documents: MD / PDF / DOCX] --> B[Metadata Registry]
+    B --> C{Active version?}
+    C -- No --> X[Skipped, never indexed]
+    C -- Yes --> D[Parent-Child Chunking]
+    D --> E[BM25 Index]
+    D --> F[Embeddings -> PostgreSQL/pgvector]
+    G[User Question] --> H[Hybrid Search + RRF]
+    E --> H
+    F --> H
+    H --> I[Cross-Encoder Reranking]
+    I --> J{Score below -5?}
+    J -- Yes --> K[I don't know - no LLM call]
+    J -- No --> L[Gemini: answer + quotes, Pydantic-validated]
+    L --> M{Answerable?}
+    M -- No --> K
+    M -- Yes --> N{Citation verified in source?}
+    N -- No --> O[Rejected]
+    N -- Yes --> P[Answer + Citation + Version]
+```
+
+---
+
+## 3. Key Features
+
+### 3.1 Version Filtering Before Retrieval
+
+Every document carries metadata: `doc_id`, `version`, `effective_date`, `status`. Markdown files carry it as frontmatter; PDF/DOCX files get it from a registry (`sample_data/documents.json`) because real documents have no frontmatter. A document without registered metadata is skipped — the version is never guessed. Only active versions are chunked and indexed.
+
+### 3.2 Parent-Child Chunking
+
+Documents split on headings (including numbered headings like `3. Entry, Exit and Attendance` in real SOPs). Each section is the **parent**; it is split into small **child** chunks of a sentence or two for indexing. Search matches the precise child; the LLM reads the full parent. Search small, read big.
+
+### 3.3 Hybrid Search with Reciprocal Rank Fusion
+
+BM25 catches exact terms, codes and version numbers. Multilingual embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, stored in PostgreSQL/pgvector) catch meaning — including Hinglish questions against English documents. The two rankings are fused with RRF (`1 / (60 + rank + 1)`) because raw scores live on different scales, ranks do not.
+
+### 3.4 Cross-Encoder Reranking
+
+A multilingual cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`) reads the question and each candidate together and re-orders them. The top 3 parent sections go to the LLM. The best rerank score also drives abstention: below **-5** (tuned on measured scores, not intuition), the system refuses without spending an LLM call.
+
+### 3.5 Structured Generation with Pydantic Validation
+
+Gemini (`gemini-2.5-flash`) receives only the retrieved sections and must return JSON: `answerable`, `answer`, `quotes`. The output is validated against a Pydantic schema; malformed output triggers a retry with backoff instead of a crash. Multi-part answers return one quote per claim, and **every** quote is verified.
+
+### 3.6 Deterministic Citation Verification
+
+Backend code normalizes each quote and checks it exists in a retrieved parent section. The response carries the quote, its section and the document version. If any quote cannot be verified, the whole answer is rejected. The LLM is never trusted to grade its own evidence.
+
+### 3.7 Two-Layer Abstention
+
+Layer 1: reranker threshold before the LLM call — saves cost and blocks unrelated questions. Layer 2: the LLM's `answerable` flag after reading the sections — blocks similar-looking questions whose answer is absent (for example, maternity leave asked against a leave policy that does not cover it). Abstention is a feature, not a failure.
+
+---
+
+## 4. Tech Stack & Why Each Component Was Chosen
+
+| Layer | Technology | Why |
+|---|---|---|
+| Language | Python 3.12 | Fast iteration, strongest GenAI ecosystem |
+| API | FastAPI + Uvicorn | Typed request/response, automatic `/docs` |
+| Validation | Pydantic v2 | LLM output and API requests validated against schemas |
+| Keyword search | rank-bm25 | Exact terms, codes, version numbers |
+| Embeddings | sentence-transformers `paraphrase-multilingual-MiniLM-L12-v2` | Meaning search, Hinglish support, 384-dim vectors |
+| Vector store | PostgreSQL 16 + pgvector | Persistent vectors, SQL cosine search, production-shaped |
+| Reranker | `mmarco-mMiniLMv2-L12-H384-v1` cross-encoder | Precision on top candidates, abstention signal |
+| LLM | Gemini `gemini-2.5-flash` via google-genai | Strong free tier, structured JSON output |
+| Ingestion | Hand-written frontmatter parser, pypdf, python-docx | Markdown, PDF and DOCX with registry metadata |
+| Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
+| Testing | pytest (14 tests) | Refactors and migrations guarded |
+| Deployment | Docker + Docker Compose | One-command database and app container |
+
+---
+
+## 5. Evaluation — Measured, Not Claimed
+
+### 5.1 Golden Dataset vs Naive Baseline
+
+36 questions (answerable, stale-version traps, semantic paraphrases, Hinglish, should-abstain) over five sample policies. The naive baseline has no version filter, vector-only retrieval, no citation check and no enforced abstention.
+
+| System | Score | Conflicting old+new answers |
+|---|---|---|
+| Naive RAG baseline | 24/36 = 66.7% | 17/25 answerable (68%) |
+| SpecGuard | 35/36 = 97.2% | 0 |
+
+The one SpecGuard failure was an LLM over-refusal, fixed via prompt and verified individually afterwards. A 36/36 claim is not made because no full run measured it.
+
+### 5.2 Version-Purity Check (Real Breaking Changes)
+
+20 questions on real Pydantic v1.10 → v2.x breaking changes (`.dict()` → `.model_dump()`, `@validator` → `@field_validator`, `class Config` → `model_config`, and 17 more), scored for **version purity**: the current v2 API must be present and the deprecated v1 API absent.
+
+| System | Version-pure answers |
+|---|---|
+| Naive RAG | 4/20 = 20% |
+| SpecGuard | 19/20 = 95% |
+
+A lenient substring check scored both systems 95% — because naive RAG dumped both versions into most answers. Accuracy alone hid the contamination; purity exposed it.
+
+### 5.3 RAGAS
+
+Gemini as judge, 8 answerable questions: **faithfulness 1.0000, context precision 0.9286, context recall 1.0000**. Small sample, same model family as generator — reported with that caveat.
+
+### 5.4 Real-Document Check
+
+12 questions on a real institute hostel SOP PDF: SpecGuard 11/12 with verified citations, naive RAG 12/12 by answer content. SpecGuard's one miss was a citation rejected over PDF text spacing (`Minimum95%` vs `Minimum 95%`), fixed by normalizing the verifier. On a single-version document, naive RAG answers well; SpecGuard's advantage is verifiability, guaranteed abstention, and version safety when documents change.
+
+### 5.5 Latency (Honest Trade-off)
+
+| System | Average latency (3 questions) |
+|---|---|
+| Naive RAG | 0.98s |
+| SpecGuard | 7.45s |
+
+Retrieval itself is under a second (hybrid search 0.27s, reranking 0.35s); generation with larger verified context dominates. Correctness is traded for latency, measured and stated. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
+
+### 5.6 Unit Tests
+
+14 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
+
+---
+
+## 6. Project Structure
+
+```text
+specguard/
+├── main.py                  # FastAPI app: GET /health, POST /ask
+├── read_documents.py        # Compatibility wrapper, runs evaluation
+├── golden_dataset.json      # 36-question evaluation set
+├── Dockerfile
+├── docker-compose.yml       # PostgreSQL + pgvector
+├── requirements.txt
+├── app/
+│   ├── ingestion.py         # MD/PDF/DOCX loading, registry, version filter, chunking
+│   ├── retrieval.py         # BM25, embeddings, pgvector, RRF, reranking
+│   ├── generation.py        # Gemini, Pydantic schema, citation verification, abstention
+│   ├── evaluation.py        # Golden dataset scoring
+│   ├── baseline.py          # Naive RAG baseline (36 questions)
+│   ├── pydantic_compare.py  # Version-purity check (20 questions)
+│   ├── sop_compare.py       # Real hostel SOP comparison
+│   ├── latency_check.py     # Latency measurement
+│   └── ragas_eval.py        # RAGAS evaluation
+├── sample_data/             # Versioned policies, SOPs, Pydantic guides, documents.json registry
+└── tests/
+    └── test_specguard.py    # 14 unit tests
+```
+
+---
+
+## 7. API
 
 - `GET /health` — returns `{"status": "ok"}`
-- `POST /ask` — body `{"question": "..."}`, returns the answer with its
-  citation, section, document version, and `verified` flag
+- `POST /ask` — body `{"question": "..."}`, returns the answer with citations, section, document version and `verified` flag; abstains with `verified: false` when evidence is missing or unverified
 
-Run locally (requires `GEMINI_API_KEY` in a local `.env`, see `.env.example`):
+Run locally (requires `GEMINI_API_KEY` and `DATABASE_URL` in a local `.env`, see `.env.example`):
 
 ```bash
+docker compose up -d        # PostgreSQL + pgvector
 uvicorn main:app --reload
 ```
 
-Or with Docker (the API key is passed in from outside the image):
+Or with Docker (the API key is passed in from outside the image, never baked in):
 
 ```bash
-docker compose up -d   # PostgreSQL + pgvector
+docker compose up -d
 docker build -t specguard .
 docker run -p 8000:8000 --env-file .env specguard
 ```
 
-Note: inside the app container, `DATABASE_URL` must point at
-`host.docker.internal` instead of `localhost` to reach the database.
+Note: inside the app container, `DATABASE_URL` must point at `host.docker.internal` instead of `localhost` to reach the database. On Windows, use `127.0.0.1` instead of `localhost` locally to avoid an IPv6 connection timeout.
 
 Then open `http://127.0.0.1:8000/docs` to try the endpoints.
 
-## Evaluation
+---
 
-A golden dataset (`golden_dataset.json`) of 36 answerable,
-stale-version-trap, semantic-paraphrase, Hinglish, and should-abstain
-questions over five sample policies (refund, leave, expense, travel,
-security). Measured score: **35/36** (run `python read_documents.py`); the
-one failure was an LLM over-refusal, fixed via prompt and verified
-individually afterwards.
+## 8. Security & Cost Notes
 
-Unit tests (`tests/test_specguard.py`, run `pytest -v`) cover version
-filtering, stale-number exclusion across Markdown/PDF/DOCX, citation
-verification, stopword removal, semantic retrieval, abstention, Pydantic
-schema validation, and parent-child chunking: **14 passed**.
+- API keys live only in `.env` (git-ignored, docker-ignored), passed to containers from outside. `.env.example` holds placeholders only.
+- Abstention before the LLM call means unrelated questions cost zero LLM tokens.
+- Evaluation is paced for free-tier rate limits; transient API errors retry with backoff.
+- The local database credentials in `docker-compose.yml` are for development only.
 
-RAGAS evaluation (`python -m app.ragas_eval`, Gemini as judge, 8 answerable
-questions): **faithfulness 1.0000, context precision 0.9286, context
-recall 1.0000**.
+---
 
-Baseline comparison (`python -m app.baseline`): a naive RAG system with no
-version filtering and vector-only retrieval scored **24/36 (66.7%)** on the
-same dataset, and 17 of its 25 answerable responses (68%) contained
-conflicting old and new values. SpecGuard scored **35/36 (97.2%)** with
-zero conflicting or stale answers — a 30.6 percentage-point improvement.
+## 9. Known Limitations
 
-Version-purity check (`python -m app.pydantic_compare`): 20 questions on real
-Pydantic v1.10 → v2.x breaking changes, scored for version purity — the
-current v2 API must be present and the deprecated v1 API absent. SpecGuard:
-**19/20 (95%)**, every answer single-version with a verified citation (the
-one miss was wording, the answer was correct). Naive RAG: **4/20 (20%)** —
-it leaked deprecated v1 APIs into most answers. Latency on 3 questions:
-SpecGuard 7.45s average vs naive 0.98s; retrieval itself is under a second,
-generation with larger verified context dominates. Correctness is traded
-for latency, honestly measured.
+- The chunks table is rebuilt on every startup; production ingestion would be separate and incremental.
+- No authentication, no upload endpoint, no OCR for scanned PDFs, no page-number citations yet.
+- Historical "as-of" version queries are designed for (via `effective_date`) but not implemented.
+- Sample and real documents share one index; document scoping is future work.
+- Latency is higher than naive RAG by design; caching and streaming are future optimizations.
 
-Real-document check (`python -m app.sop_compare`): 12 questions on a real
-institute hostel SOP PDF. SpecGuard 11/12 with verified citations, naive
-RAG 12/12 by answer content; SpecGuard's one miss was a citation rejected
-over PDF text spacing (`Minimum95%`), fixed by normalizing the verifier.
+---
 
-Long-document check: a 10-page hostel SOP sample PDF
-(`sample_data/hostel_sop_sample.pdf`) with long sections was also tested.
-SpecGuard answered questions from deep inside sections with verified
-citations and abstained on questions the SOP does not cover. A naive RAG
-baseline on the same SOP also answered correctly — with a single document
-version, SpecGuard's advantage is verifiability (code-checked citations)
-and guaranteed abstention, plus version safety when documents change.
+## 10. Status
 
-## Tech stack
-
-Python · rank-bm25 · sentence-transformers
-(`paraphrase-multilingual-MiniLM-L12-v2`) · PostgreSQL + pgvector ·
-cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`) · Gemini (`gemini-2.5-flash`)
-· Pydantic · FastAPI · pypdf · python-docx · Docker
-
-## Status
-
-Full pipeline working end to end and containerized
-(ingestion → version filter → chunking → hybrid search → reranking →
-LLM generation → verified citation → FastAPI → Docker), scoring 35/36 on
-the golden dataset with 14 unit tests passing and RAGAS faithfulness 1.0
-on an 8-question sample.
-Baseline comparison done: 66.7% naive RAG vs 97.2% SpecGuard.
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 97.2% vs 66.7% naive baseline on the golden dataset, 95% vs 20% version purity on real Pydantic breaking changes, RAGAS faithfulness 1.0 on an 8-question sample, 14 unit tests passing.
