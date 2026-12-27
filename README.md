@@ -1,5 +1,7 @@
 # SpecGuard — Version-Aware, Citation-Grounded RAG Engine
 
+[![CI](https://github.com/aditya16-code/specguard/actions/workflows/ci.yml/badge.svg)](https://github.com/aditya16-code/specguard/actions/workflows/ci.yml)
+
 ### Retrieval · Verification · Abstention · Evaluation-Engineered GenAI Backend
 
 > **A version-aware RAG engine that answers only from the current version of a document, proves every answer with a code-verified citation, and says "I don't know" instead of hallucinating — built for environments where policies change frequently and wrong answers are costly.**
@@ -104,7 +106,31 @@ Gemini (`gemini-2.5-flash`) receives only the retrieved sections and must return
 
 Backend code normalizes each quote and checks it exists in a retrieved parent section. The response carries the quote, its section and the document version. If any quote cannot be verified, the whole answer is rejected. The LLM is never trusted to grade its own evidence.
 
-### 3.7 Two-Layer Abstention
+### 3.7 Historical As-Of Queries
+
+Ask what the policy said on a past date: `POST /ask` with
+`"as_of": "2025-06-01"` selects, per document, the version effective on
+that date and answers from it — the refund window returns 30 days from
+v1.0, while a present-day query returns 15 days from v2.0. Version
+awareness works in both directions: current answers never leak stale
+text, and historical answers are still available on request.
+
+### 3.8 Document Ingestion Endpoint
+
+`POST /ingest` accepts a PDF/DOCX/Markdown upload with `doc_id`, `title`,
+`version`, `effective_date` and `status`, stores the file and registers
+its metadata. Metadata comes from the uploader, never guessed.
+
+### 3.9 Caching, Observability and Decoupled Startup
+
+Repeated questions are served from an in-memory cache (single instance;
+Redis is the scale-out path). Every answer emits a structured JSON log
+with retrieval, rerank and total milliseconds. Importing the code does
+not touch the database: chunk sync into pgvector happens once in the
+FastAPI lifespan, through a connection pool, with an in-memory vector
+fallback so tests and CI run without Postgres.
+
+### 3.10 Two-Layer Abstention
 
 Layer 1: reranker threshold before the LLM call — saves cost and blocks unrelated questions. Layer 2: the LLM's `answerable` flag after reading the sections — blocks similar-looking questions whose answer is absent (for example, maternity leave asked against a leave policy that does not cover it). Abstention is a feature, not a failure.
 
@@ -126,6 +152,7 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
 | Testing | pytest (14 tests) | Refactors and migrations guarded |
 | Deployment | Docker + Docker Compose | One-command database and app container |
+| CI | GitHub Actions | Every push runs the test suite on a clean machine; badge at the top |
 
 ---
 
@@ -206,7 +233,8 @@ specguard/
 ## 7. API
 
 - `GET /health` — returns `{"status": "ok"}`
-- `POST /ask` — body `{"question": "..."}`, returns the answer with citations, section, document version and `verified` flag; abstains with `verified: false` when evidence is missing or unverified
+- `POST /ask` — body `{"question": "..."}`, optionally `"as_of": "YYYY-MM-DD"` for historical queries; returns the answer with citations, section, document version, `doc_id` and `verified` flag; abstains with `verified: false` when evidence is missing or unverified
+- `POST /ingest` — multipart upload (`file`, `doc_id`, `title`, `version`, `effective_date`, `status`) to add a document with registered metadata
 
 Run locally (requires `GEMINI_API_KEY` and `DATABASE_URL` in a local `.env`, see `.env.example`):
 
@@ -272,7 +300,6 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 
 - The chunks table is rebuilt on every startup; production ingestion would be separate and incremental.
 - No authentication, no upload endpoint, no OCR for scanned PDFs, no page-number citations yet.
-- Historical "as-of" version queries are designed for (via `effective_date`) but not implemented.
 - Sample and real documents share one index; document scoping is future work.
 - Latency is higher than naive RAG by design; caching and streaming are future optimizations.
 

@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          pip install fastapi uvicorn "pydantic>=2" google-genai python-dotenv rank-bm25 sentence-transformers numpy "psycopg[binary,pool]" pypdf python-docx pytest
+      - name: Run tests (in-memory vector fallback, no DB or LLM key needed)
+        env:
+          GEMINI_API_KEY: test-key-not-used
+        run: pytest -v

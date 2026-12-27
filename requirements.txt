@@ -7,7 +7,7 @@ python-dotenv
 rank-bm25
 sentence-transformers
 numpy
-psycopg[binary]
+psycopg[binary,pool]
 pypdf
 python-docx
 # Evaluation / testing

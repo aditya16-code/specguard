@@ -8,7 +8,6 @@ from app.ingestion import chunk_document, documents
 from app.retrieval import embedding_model
 
 QUESTIONS = [
-    # (question, expected v2 term, deprecated v1 term that must NOT appear)
     ("How do I convert a Pydantic model to a dict?", "model_dump", ".dict()"),
     ("How do I convert a Pydantic model to a JSON string?", "model_dump_json", ".json()"),
     ("How do I create a Pydantic model from a dictionary?", "model_validate", "parse_obj"),
@@ -72,3 +71,4 @@ print("=" * 80)
 print(f"SpecGuard: {spec_pass}/20 = {spec_pass*5}%")
 print(f"Naive RAG: {naive_pass}/20 = {naive_pass*5}%")
 print(f"Avg latency SpecGuard: {sum(spec_times)/len(spec_times):.2f}s | Naive: {sum(naive_times)/len(naive_times):.2f}s")
+

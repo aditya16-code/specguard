@@ -1,6 +1,14 @@
-"""Hybrid retrieval: BM25 + pgvector search fused with RRF, then reranking."""
-import os
+"""Hybrid retrieval: BM25 + pgvector search fused with RRF, then reranking.
 
+Importing this module does not touch the database. Call initialize() once
+at startup (FastAPI lifespan does this) to sync chunks into pgvector.
+If the database is unavailable, vector search falls back to in-memory
+cosine similarity so tests and CI can run without Postgres.
+"""
+import os
+import time
+
+import numpy as np
 import psycopg
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
@@ -12,6 +20,10 @@ load_dotenv()
 
 STOPWORDS = {"what", "is", "the", "of", "a", "an", "in", "on", "for", "to", "and", "or"}
 
+_pool = None
+_initialized = False
+last_timings = {}
+
 
 def tokenize(text):
     words = text.lower().replace("?", "").split()
@@ -22,8 +34,7 @@ all_chunks = []
 for doc in current_documents:
     all_chunks.extend(chunk_document(doc))
 
-tokenized_chunks = [tokenize(chunk["text"]) for chunk in all_chunks]
-bm25 = BM25Okapi(tokenized_chunks)
+bm25 = BM25Okapi([tokenize(chunk["text"]) for chunk in all_chunks])
 
 embedding_model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
 chunk_embeddings = embedding_model.encode(
@@ -31,91 +42,122 @@ chunk_embeddings = embedding_model.encode(
     normalize_embeddings=True,
 ).astype("float32")
 
+reranker = CrossEncoder("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
+
 
 def vector_literal(embedding):
     return "[" + ",".join(str(float(value)) for value in embedding) + "]"
 
 
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=5)
+def _get_pool():
+    global _pool
+    if _pool is None:
+        from psycopg_pool import ConnectionPool
+        _pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True)
+    return _pool
 
 
-def store_chunks_in_database():
-    with connect() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS chunks (
-                    id SERIAL PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    text TEXT NOT NULL,
-                    version TEXT NOT NULL,
-                    embedding vector(384) NOT NULL
-                )
-                """
-            )
-            cursor.execute(
-                "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS parent_text TEXT"
-            )
-            cursor.execute("DELETE FROM chunks")
-            for chunk, embedding in zip(all_chunks, chunk_embeddings):
+def initialize():
+    """Sync chunks into pgvector. Safe to call once at startup."""
+    global _initialized
+    if _initialized:
+        return True
+    if not os.getenv("DATABASE_URL"):
+        print("DATABASE_URL not set; using in-memory vector search")
+        _initialized = True
+        return False
+    try:
+        pool = _get_pool()
+        with pool.connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
                 cursor.execute(
-                    "INSERT INTO chunks (title, text, parent_text, version, embedding) "
-                    "VALUES (%s, %s, %s, %s, %s::vector) RETURNING id",
-                    (chunk["title"], chunk["text"], chunk["parent_text"], chunk["version"], vector_literal(embedding)),
+                    """
+                    CREATE TABLE IF NOT EXISTS chunks (
+                        id SERIAL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        text TEXT NOT NULL,
+                        version TEXT NOT NULL,
+                        embedding vector(384) NOT NULL
+                    )
+                    """
                 )
-                chunk["id"] = cursor.fetchone()[0]
-        connection.commit()
+                cursor.execute("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS parent_text TEXT")
+                cursor.execute("DELETE FROM chunks")
+                for chunk, embedding in zip(all_chunks, chunk_embeddings):
+                    cursor.execute(
+                        "INSERT INTO chunks (title, text, parent_text, version, embedding) "
+                        "VALUES (%s, %s, %s, %s, %s::vector) RETURNING id",
+                        (chunk["title"], chunk["text"], chunk["parent_text"], chunk["version"], vector_literal(embedding)),
+                    )
+                    chunk["id"] = cursor.fetchone()[0]
+            connection.commit()
+        _initialized = True
+        return True
+    except Exception as error:
+        print("Database unavailable, using in-memory vector search:", error)
+        _initialized = True
+        return False
 
 
-store_chunks_in_database()
+def _vector_search_memory(question_embedding, top_k):
+    scores = chunk_embeddings @ question_embedding
+    best = np.argsort(scores)[::-1][:top_k]
+    return [(all_chunks[i], float(scores[i])) for i in best]
 
 
 def vector_search(question, top_k=2):
     question_embedding = embedding_model.encode(
         [question], normalize_embeddings=True
     ).astype("float32")[0]
-    with connect() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT id, 1 - (embedding <=> %s::vector) AS score "
-                "FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s",
-                (vector_literal(question_embedding), vector_literal(question_embedding), top_k),
-            )
-            rows = cursor.fetchall()
-    chunk_by_id = {chunk["id"]: chunk for chunk in all_chunks}
-    return [(chunk_by_id[row[0]], float(row[1])) for row in rows]
+    if not os.getenv("DATABASE_URL"):
+        return _vector_search_memory(question_embedding, top_k)
+    try:
+        initialize()
+        pool = _get_pool()
+        with pool.connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id, 1 - (embedding <=> %s::vector) AS score "
+                    "FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s",
+                    (vector_literal(question_embedding), vector_literal(question_embedding), top_k),
+                )
+                rows = cursor.fetchall()
+        chunk_by_id = {chunk["id"]: chunk for chunk in all_chunks if "id" in chunk}
+        return [(chunk_by_id[row[0]], float(row[1])) for row in rows if row[0] in chunk_by_id]
+    except Exception as error:
+        print("Vector DB search failed, falling back to memory:", error)
+        return _vector_search_memory(question_embedding, top_k)
 
 
-def hybrid_search(question, top_k=2):
-    bm25_scores = bm25.get_scores(tokenize(question))
-    bm25_ranking = sorted(
-        range(len(all_chunks)), key=lambda i: bm25_scores[i], reverse=True
-    )
-
-    vector_results = vector_search(question, top_k=len(all_chunks))
-    index_by_id = {chunk["id"]: i for i, chunk in enumerate(all_chunks)}
-    vector_ranking = [index_by_id[chunk["id"]] for chunk, _ in vector_results]
-
-    fused_scores = {}
+def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
+    start = time.time()
+    pool_chunks = chunks if chunks is not None else all_chunks
+    if chunks is None:
+        bm25_scores = bm25.get_scores(tokenize(question))
+        vector_results = vector_search(question, top_k=min(50, len(pool_chunks)))
+        index_by_id = {id(chunk): i for i, chunk in enumerate(pool_chunks)}
+        vector_ranking = [index_by_id[id(chunk)] for chunk, _ in vector_results]
+    else:
+        local_bm25 = BM25Okapi([tokenize(c["text"]) for c in pool_chunks])
+        bm25_scores = local_bm25.get_scores(tokenize(question))
+        q = embedding_model.encode([question], normalize_embeddings=True).astype("float32")[0]
+        scores = embeddings @ q
+        vector_ranking = list(np.argsort(scores)[::-1][:50])
+    bm25_ranking = sorted(range(len(pool_chunks)), key=lambda i: bm25_scores[i], reverse=True)
+    fused = {}
     for ranking in (bm25_ranking, vector_ranking):
         for rank, index in enumerate(ranking):
-            fused_scores[index] = fused_scores.get(index, 0) + 1 / (60 + rank + 1)
-
-    best_indexes = sorted(
-        fused_scores, key=lambda i: fused_scores[i], reverse=True
-    )[:top_k]
-    return [(all_chunks[index], fused_scores[index]) for index in best_indexes]
+            fused[index] = fused.get(index, 0) + 1 / (60 + rank + 1)
+    best = sorted(fused, key=lambda i: fused[i], reverse=True)[:top_k]
+    last_timings["retrieval_ms"] = round((time.time() - start) * 1000, 1)
+    return [(pool_chunks[i], fused[i]) for i in best]
 
 
-reranker = CrossEncoder("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
-
-
-def rerank(question, candidates, top_k=2):
+def rerank(question, candidates, top_k=3):
+    start = time.time()
     pairs = [(question, chunk["text"]) for chunk, _ in candidates]
     scores = reranker.predict(pairs)
-    ranked = sorted(
-        zip(candidates, scores), key=lambda item: item[1], reverse=True
-    )
+    ranked = sorted(zip(candidates, scores), key=lambda item: item[1], reverse=True)
+    last_timings["rerank_ms"] = round((time.time() - start) * 1000, 1)
     return [(chunk, float(score)) for (chunk, _), score in ranked[:top_k]]

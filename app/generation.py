@@ -1,4 +1,5 @@
 """LLM generation with structured output and citation verification."""
+import json
 import os
 import re
 import time
@@ -7,10 +8,13 @@ from dotenv import load_dotenv
 from google import genai
 from pydantic import BaseModel, ValidationError
 
-from app.retrieval import hybrid_search, rerank
+from app.ingestion import chunk_document, documents
+from app.retrieval import embedding_model, hybrid_search, last_timings, rerank
 
 load_dotenv()
 llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+_cache = {}
 
 TRANSIENT_MARKERS = ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "timeout", "Timeout")
 
@@ -111,8 +115,37 @@ def _abstain(question, answer, citation=None, rerank_score=None):
     }
 
 
-def answer_question(question):
-    candidates = hybrid_search(question, top_k=20)
+def _chunks_as_of(as_of):
+    """Chunks from the version effective on as_of (YYYY-MM-DD) per doc_id."""
+    by_doc = {}
+    for doc in documents:
+        meta = doc["metadata"]
+        if meta["effective_date"] <= as_of:
+            current = by_doc.get(meta["doc_id"])
+            if current is None or meta["effective_date"] > current["metadata"]["effective_date"]:
+                by_doc[meta["doc_id"]] = doc
+    chunks = []
+    for doc in by_doc.values():
+        chunks.extend(chunk_document(doc))
+    embeddings = embedding_model.encode(
+        [c["text"] for c in chunks], normalize_embeddings=True
+    ).astype("float32")
+    return chunks, embeddings
+
+
+def answer_question(question, as_of=None):
+    cache_key = (question.strip().lower(), as_of)
+    if cache_key in _cache:
+        cached = dict(_cache[cache_key])
+        cached["cached"] = True
+        print(json.dumps({"event": "ask", "cached": True, "question": question}))
+        return cached
+    started = time.time()
+    if as_of:
+        chunks, embeddings = _chunks_as_of(as_of)
+        candidates = hybrid_search(question, top_k=20, chunks=chunks, embeddings=embeddings)
+    else:
+        candidates = hybrid_search(question, top_k=20)
     top_chunks = rerank(question, candidates, top_k=3)
     best_chunk, best_score = top_chunks[0]
 
@@ -163,7 +196,7 @@ def answer_question(question):
             rerank_score=round(best_score, 3),
         )
 
-    return {
+    result = {
         "question": question,
         "answer": generated["answer"],
         "citation": citations[0]["quote"],
@@ -173,4 +206,14 @@ def answer_question(question):
         "doc_id": citations[0]["doc_id"],
         "verified": True,
         "rerank_score": round(best_score, 3),
+        "cached": False,
     }
+    _cache[cache_key] = result
+    print(json.dumps({
+        "event": "ask", "cached": False, "verified": True,
+        "retrieval_ms": last_timings.get("retrieval_ms"),
+        "rerank_ms": last_timings.get("rerank_ms"),
+        "total_ms": round((time.time() - started) * 1000, 1),
+        "as_of": as_of,
+    }))
+    return result
