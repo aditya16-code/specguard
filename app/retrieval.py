@@ -1,16 +1,22 @@
-"""Hybrid retrieval: BM25 + vector search fused with RRF, then reranking."""
-import faiss
+"""Hybrid retrieval: BM25 + pgvector search fused with RRF, then reranking."""
+import os
+
+import psycopg
+from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from app.ingestion import chunk_document, current_documents
 
+load_dotenv()
 
 STOPWORDS = {"what", "is", "the", "of", "a", "an", "in", "on", "for", "to", "and", "or"}
+
 
 def tokenize(text):
     words = text.lower().replace("?", "").split()
     return [word for word in words if word not in STOPWORDS]
+
 
 all_chunks = []
 for doc in current_documents:
@@ -25,19 +31,58 @@ chunk_embeddings = embedding_model.encode(
     normalize_embeddings=True,
 ).astype("float32")
 
-vector_index = faiss.IndexFlatIP(chunk_embeddings.shape[1])
-vector_index.add(chunk_embeddings)
+
+def vector_literal(embedding):
+    return "[" + ",".join(str(float(value)) for value in embedding) + "]"
+
+
+def connect():
+    return psycopg.connect(os.environ["DATABASE_URL"])
+
+
+def store_chunks_in_database():
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS chunks (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    embedding vector(384) NOT NULL
+                )
+                """
+            )
+            cursor.execute("DELETE FROM chunks")
+            for chunk, embedding in zip(all_chunks, chunk_embeddings):
+                cursor.execute(
+                    "INSERT INTO chunks (title, text, version, embedding) "
+                    "VALUES (%s, %s, %s, %s::vector) RETURNING id",
+                    (chunk["title"], chunk["text"], chunk["version"], vector_literal(embedding)),
+                )
+                chunk["id"] = cursor.fetchone()[0]
+        connection.commit()
+
+
+store_chunks_in_database()
 
 
 def vector_search(question, top_k=2):
     question_embedding = embedding_model.encode(
         [question], normalize_embeddings=True
-    ).astype("float32")
-    scores, indexes = vector_index.search(question_embedding, top_k)
-    return [
-        (all_chunks[index], float(scores[0][rank]))
-        for rank, index in enumerate(indexes[0])
-    ]
+    ).astype("float32")[0]
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, 1 - (embedding <=> %s::vector) AS score "
+                "FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s",
+                (vector_literal(question_embedding), vector_literal(question_embedding), top_k),
+            )
+            rows = cursor.fetchall()
+    chunk_by_id = {chunk["id"]: chunk for chunk in all_chunks}
+    return [(chunk_by_id[row[0]], float(row[1])) for row in rows]
 
 
 def hybrid_search(question, top_k=2):
@@ -46,13 +91,9 @@ def hybrid_search(question, top_k=2):
         range(len(all_chunks)), key=lambda i: bm25_scores[i], reverse=True
     )
 
-    question_embedding = embedding_model.encode(
-        [question], normalize_embeddings=True
-    ).astype("float32")
-    _, vector_indexes = vector_index.search(
-        question_embedding, len(all_chunks)
-    )
-    vector_ranking = list(vector_indexes[0])
+    vector_results = vector_search(question, top_k=len(all_chunks))
+    index_by_id = {chunk["id"]: i for i, chunk in enumerate(all_chunks)}
+    vector_ranking = [index_by_id[chunk["id"]] for chunk, _ in vector_results]
 
     fused_scores = {}
     for ranking in (bm25_ranking, vector_ranking):
@@ -75,4 +116,3 @@ def rerank(question, candidates, top_k=2):
         zip(candidates, scores), key=lambda item: item[1], reverse=True
     )
     return [(chunk, float(score)) for (chunk, _), score in ranked[:top_k]]
-

@@ -23,9 +23,9 @@ answers **15 days** with a verified citation from v2.0 — never the stale 30.
 2. **Section chunking** — documents split on headings so policy clauses are
    never cut in half; version metadata travels with every chunk.
 3. **Hybrid search** — BM25 (exact terms, codes, version numbers) + vector
-   search (meaning, via sentence-transformers + FAISS), fused with
-   Reciprocal Rank Fusion. Embedding and reranker models are multilingual,
-   so Hinglish questions work against English documents.
+   search (meaning, via sentence-transformers + PostgreSQL/pgvector), fused
+   with Reciprocal Rank Fusion. Embedding and reranker models are
+   multilingual, so Hinglish questions work against English documents.
 4. **Cross-encoder reranking** — a cross-encoder reads the question and each
    candidate together and re-orders them for precision. The top 3 chunks go
    to the LLM as context.
@@ -58,9 +58,13 @@ uvicorn main:app --reload
 Or with Docker (the API key is passed in from outside the image):
 
 ```bash
+docker compose up -d   # PostgreSQL + pgvector
 docker build -t specguard .
 docker run -p 8000:8000 --env-file .env specguard
 ```
+
+Note: inside the app container, `DATABASE_URL` must point at
+`host.docker.internal` instead of `localhost` to reach the database.
 
 Then open `http://127.0.0.1:8000/docs` to try the endpoints.
 
@@ -81,9 +85,9 @@ Pydantic schema validation: **13 passed**.
 ## Tech stack
 
 Python · rank-bm25 · sentence-transformers
-(`paraphrase-multilingual-MiniLM-L12-v2`) · FAISS · cross-encoder
-(`mmarco-mMiniLMv2-L12-H384-v1`) · Gemini (`gemini-2.5-flash`) · Pydantic ·
-FastAPI · pypdf · python-docx · Docker
+(`paraphrase-multilingual-MiniLM-L12-v2`) · PostgreSQL + pgvector ·
+cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`) · Gemini (`gemini-2.5-flash`)
+· Pydantic · FastAPI · pypdf · python-docx · Docker
 
 ## Status
 
@@ -91,4 +95,4 @@ Full pipeline working end to end and containerized
 (ingestion → version filter → chunking → hybrid search → reranking →
 LLM generation → verified citation → FastAPI → Docker), scoring 35/36 on
 the golden dataset with 13 unit tests passing.
-Next: pgvector, RAGAS evaluation, naive-RAG baseline comparison.
+Next: RAGAS evaluation, naive-RAG baseline comparison.
