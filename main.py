@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from read_documents import answer_question
+from app.generation import answer_question
 
 app = FastAPI(title="SpecGuard")
 

@@ -1,0 +1,93 @@
+"""Document loading and chunking: Markdown frontmatter, DOCX + registry and  PDF + registry."""
+import json
+from pathlib import Path
+
+from docx import Document as DocxDocument
+from pypdf import PdfReader
+
+
+def parse_document(path):
+    text = path.read_text(encoding="utf-8")
+    parts = text.split("---")
+    frontmatter = parts[1].strip()
+    body = parts[2].strip()
+
+    metadata = {}
+    for line in frontmatter.splitlines():
+        key, value = line.split(":", 1)
+        metadata[key.strip()] = value.strip()
+
+    return metadata, body
+
+def extract_pdf_text(path):
+    reader = PdfReader(path)
+    pages = [page.extract_text() or "" for page in reader.pages]
+    return "\n".join(pages)
+
+
+documents = []
+for file_path in sorted(Path("sample_data").glob("*.md")):
+    metadata, body = parse_document(file_path)
+    documents.append({"metadata": metadata, "body": body})
+
+def extract_docx_text(path):
+    document = DocxDocument(path)
+    lines = [paragraph.text for paragraph in document.paragraphs]
+    return "\n".join(lines)
+
+
+EXTRACTORS = {".pdf": extract_pdf_text, ".docx": extract_docx_text}
+
+registry = json.loads(Path("sample_data/documents.json").read_text(encoding="utf-8"))
+for file_path in sorted(Path("sample_data").iterdir()):
+    extractor = EXTRACTORS.get(file_path.suffix)
+    if extractor is None:
+        continue
+    metadata = registry.get(file_path.name)
+    if metadata is None:
+        print("Skipping document without metadata:", file_path.name)
+        continue
+    documents.append({"metadata": metadata, "body": extractor(file_path)})
+
+current_documents = [
+    doc for doc in documents
+    if doc["metadata"]["status"] == "active"
+]
+
+for doc in current_documents:
+    print("Current version:", doc["metadata"]["version"])
+
+def is_heading(line):
+    words = line.strip().split()
+    return (
+        1 <= len(words) <= 5
+        and not line.strip().endswith((".", ",", ":"))
+        and all(word[0].isupper() for word in words)
+    )
+
+
+def chunk_document(document):
+    chunks = []
+    current_title = "Introduction"
+    current_lines = []
+
+    def save_chunk():
+        text = "\n".join(current_lines).strip()
+        if text:
+            chunks.append({
+                "title": current_title,
+                "text": text,
+                "version": document["metadata"]["version"],
+            })
+
+    for line in document["body"].splitlines():
+        if line.startswith("## ") or is_heading(line):
+            save_chunk()
+            current_title = line.replace("## ", "").strip()
+            current_lines = []
+        else:
+            current_lines.append(line)
+
+    save_chunk()
+    return chunks
+

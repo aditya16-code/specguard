@@ -178,5 +178,25 @@
     "question": "What is the train ticket booking policy?",
     "expected_contains": null,
     "should_answer": false
+  },
+  {
+    "question": "How long must my password be?",
+    "expected_contains": ["12", "twelve"],
+    "should_answer": true
+  },
+  {
+    "question": "How often must I change my password?",
+    "expected_contains": ["60", "sixty"],
+    "should_answer": true
+  },
+  {
+    "question": "How do I enable two factor authentication?",
+    "expected_contains": "authenticator",
+    "should_answer": true
+  },
+  {
+    "question": "Is biometric login allowed for employees?",
+    "expected_contains": null,
+    "should_answer": false
   }
 ]

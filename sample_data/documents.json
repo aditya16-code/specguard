@@ -12,5 +12,19 @@
     "version": "v2.0",
     "effective_date": "2026-01-01",
     "status": "active"
+  },
+  "security_policy_v1.docx": {
+    "doc_id": "security-policy",
+    "title": "Security Policy",
+    "version": "v1.0",
+    "effective_date": "2025-01-01",
+    "status": "superseded"
+  },
+  "security_policy_v2.docx": {
+    "doc_id": "security-policy",
+    "title": "Security Policy",
+    "version": "v2.0",
+    "effective_date": "2026-01-01",
+    "status": "active"
   }
 }

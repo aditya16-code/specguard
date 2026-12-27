@@ -1,16 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from read_documents import (
-    LLMAnswer,
-    all_chunks,
-    answer_question,
-    current_documents,
-    hybrid_search,
-    rerank,
-    tokenize,
-    verify_citation,
-)
+from app.generation import LLMAnswer, answer_question, verify_citation
+from app.ingestion import current_documents
+from app.retrieval import all_chunks, hybrid_search, rerank, tokenize
 
 
 def test_only_active_versions_are_searchable():
@@ -79,3 +72,16 @@ def test_stale_pdf_numbers_not_in_chunks():
     assert "at least 14 days" not in all_text
     assert "500000 rupees" not in all_text
     assert "at least 7 days" in all_text
+
+
+def test_docx_policy_is_ingested():
+    titles = [chunk["title"] for chunk in all_chunks]
+    assert "Password Length" in titles
+    assert "Two Factor Authentication" in titles
+
+
+def test_stale_docx_numbers_not_in_chunks():
+    all_text = " ".join(chunk["text"] for chunk in all_chunks)
+    assert "at least 8 characters" not in all_text
+    assert "every 90 days" not in all_text
+    assert "at least 12 characters" in all_text
