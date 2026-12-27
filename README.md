@@ -16,67 +16,79 @@ answers **15 days** with a verified citation from v2.0 — never the stale 30.
 
 ## How it works
 
-1. **Metadata + version filter** — each document carries `doc_id`, `version`,
-   `effective_date`, `status`. Only the active version is searchable.
-2. **Section chunking** — documents split on `##` headings so policy clauses
-   are never cut in half; version metadata travels with every chunk.
+1. **Ingestion** — Markdown (frontmatter metadata), PDF and DOCX (metadata
+   from a registry file, `sample_data/documents.json`, because real documents
+   carry no frontmatter). A document without registered metadata is skipped,
+   never guessed. Only the active version of each document is searchable.
+2. **Section chunking** — documents split on headings so policy clauses are
+   never cut in half; version metadata travels with every chunk.
 3. **Hybrid search** — BM25 (exact terms, codes, version numbers) + vector
    search (meaning, via sentence-transformers + FAISS), fused with
-   Reciprocal Rank Fusion.
+   Reciprocal Rank Fusion. Embedding and reranker models are multilingual,
+   so Hinglish questions work against English documents.
 4. **Cross-encoder reranking** — a cross-encoder reads the question and each
-   candidate together and re-orders them for precision.
-5. **LLM generation** — Gemini answers using only the retrieved chunk and
+   candidate together and re-orders them for precision. The top 3 chunks go
+   to the LLM as context.
+5. **LLM generation** — Gemini answers using only the retrieved chunks and
    returns structured JSON (`answerable`, `answer`, `quote`), validated
    against a Pydantic schema. Malformed output triggers a retry instead of
    a crash; transient API errors are retried with backoff.
 6. **Citation verification** — backend code checks that the quoted text
-   actually exists in the source chunk. No unverified quotes.
-7. **Two-layer abstention** — a reranker score threshold stops unrelated
-   questions before the LLM call, and the LLM's `answerable` flag stops
-   similar-looking questions whose answer is not in the documents. SpecGuard
-   says "I don't know" instead of hallucinating.
+   actually exists in a source chunk. No unverified quotes.
+7. **Two-layer abstention** — a reranker score threshold (tuned on measured
+   scores) stops unrelated questions before the LLM call, and the LLM's
+   `answerable` flag stops similar-looking questions whose answer is not in
+   the documents. SpecGuard says "I don't know" instead of hallucinating.
+
+Code layout: `app/ingestion.py`, `app/retrieval.py`, `app/generation.py`,
+`app/evaluation.py`, with FastAPI in `main.py`.
 
 ## API
-
-FastAPI backend (`main.py`):
 
 - `GET /health` — returns `{"status": "ok"}`
 - `POST /ask` — body `{"question": "..."}`, returns the answer with its
   citation, section, document version, and `verified` flag
 
-Run it with:
+Run locally (requires `GEMINI_API_KEY` in a local `.env`, see `.env.example`):
 
 ```bash
 uvicorn main:app --reload
 ```
 
+Or with Docker (the API key is passed in from outside the image):
+
+```bash
+docker build -t specguard .
+docker run -p 8000:8000 --env-file .env specguard
+```
+
 Then open `http://127.0.0.1:8000/docs` to try the endpoints.
-Requires a `GEMINI_API_KEY` in a local `.env` file.
 
 ## Evaluation
 
-A golden dataset (`golden_dataset.json`) of 27 answerable, stale-version-trap,
-semantic-paraphrase, and should-abstain questions over the sample refund,
-leave, and expense policies. Current score: **25/27** (run
-`python read_documents.py`). One failure was an overly strict expected-answer
-check (fixed, to be re-confirmed on the next run); the other is a known
-limitation — Hinglish queries abstain because the retrieval models are
-English-only.
+A golden dataset (`golden_dataset.json`) of 36 answerable,
+stale-version-trap, semantic-paraphrase, Hinglish, and should-abstain
+questions over five sample policies (refund, leave, expense, travel,
+security). Measured score: **35/36** (run `python read_documents.py`); the
+one failure was an LLM over-refusal, fixed via prompt and verified
+individually afterwards.
 
 Unit tests (`tests/test_specguard.py`, run `pytest -v`) cover version
-filtering, stale-number exclusion, citation verification, stopword removal,
-semantic retrieval, abstention, and Pydantic schema validation: **9 passed**.
+filtering, stale-number exclusion across Markdown/PDF/DOCX, citation
+verification, stopword removal, semantic retrieval, abstention, and
+Pydantic schema validation: **13 passed**.
 
 ## Tech stack
 
-Python · rank-bm25 · sentence-transformers (`all-MiniLM-L6-v2`) · FAISS ·
-cross-encoder (`ms-marco-MiniLM-L-6-v2`) · Gemini (`gemini-2.5-flash`) ·
-Pydantic · FastAPI
+Python · rank-bm25 · sentence-transformers
+(`paraphrase-multilingual-MiniLM-L12-v2`) · FAISS · cross-encoder
+(`mmarco-mMiniLMv2-L12-H384-v1`) · Gemini (`gemini-2.5-flash`) · Pydantic ·
+FastAPI · pypdf · python-docx · Docker
 
 ## Status
 
-🚧 Under construction — full pipeline working end to end
-(version filter → chunking → hybrid search → reranking → LLM generation →
-verified citation → FastAPI), scoring 25/27 on the golden dataset with
-9 unit tests passing.
-Next: RAGAS evaluation, PDF ingestion, pgvector, multilingual retrieval.
+Full pipeline working end to end and containerized
+(ingestion → version filter → chunking → hybrid search → reranking →
+LLM generation → verified citation → FastAPI → Docker), scoring 35/36 on
+the golden dataset with 13 unit tests passing.
+Next: pgvector, RAGAS evaluation, naive-RAG baseline comparison.
