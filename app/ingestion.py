@@ -59,10 +59,14 @@ for doc in current_documents:
     print("Current version:", doc["metadata"]["version"])
 
 def is_heading(line):
-    words = line.strip().split()
+    stripped = line.strip()
+    # Numbered headings like "3. Entry, Exit and Attendance"
+    if re.match(r"^\d+(\.\d+)*\.?\s+[A-Z]", stripped) and len(stripped.split()) <= 8:
+        return True
+    words = stripped.split()
     return (
         1 <= len(words) <= 5
-        and not line.strip().endswith((".", ",", ":"))
+        and not stripped.endswith((".", ",", ":"))
         and all(word[0].isupper() for word in words)
     )
 

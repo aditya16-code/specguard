@@ -26,5 +26,12 @@
     "version": "v2.0",
     "effective_date": "2026-01-01",
     "status": "active"
+  },
+  "hostel_sop_sample.pdf": {
+    "doc_id": "hostel-sop",
+    "title": "Hostel SOP",
+    "version": "v1.0",
+    "effective_date": "2026-01-01",
+    "status": "active"
   }
 }

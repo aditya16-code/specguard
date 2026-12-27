@@ -94,6 +94,14 @@ same dataset, and 17 of its 25 answerable responses (68%) contained
 conflicting old and new values. SpecGuard scored **35/36 (97.2%)** with
 zero conflicting or stale answers — a 30.6 percentage-point improvement.
 
+Long-document check: a 10-page hostel SOP sample PDF
+(`sample_data/hostel_sop_sample.pdf`) with long sections was also tested.
+SpecGuard answered questions from deep inside sections with verified
+citations and abstained on questions the SOP does not cover. A naive RAG
+baseline on the same SOP also answered correctly — with a single document
+version, SpecGuard's advantage is verifiability (code-checked citations)
+and guaranteed abstention, plus version safety when documents change.
+
 ## Tech stack
 
 Python · rank-bm25 · sentence-transformers
