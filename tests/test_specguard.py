@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.generation import LLMAnswer, answer_question, verify_citation
-from app.ingestion import current_documents
+from app.ingestion import current_documents, parse_document, select_current_documents
 from app.retrieval import all_chunks, hybrid_search, rerank, tokenize
 
 
@@ -90,3 +90,32 @@ def test_parent_child_chunking():
     for chunk in all_chunks:
         assert chunk["parent_text"]
         assert len(chunk["parent_text"]) >= len(chunk["text"])
+
+
+def test_verify_citation_rejects_empty_quote():
+    assert verify_citation("", "any chunk text here") is False
+    assert verify_citation("...", "any chunk text here") is False
+
+
+def test_verify_citation_number_boundary():
+    assert verify_citation("within 15 days window", "within 1.5 days window") is False
+
+
+def test_chunks_carry_doc_id():
+    assert all(chunk.get("doc_id") for chunk in all_chunks)
+
+
+def test_multiple_active_versions_rejected():
+    docs = [
+        {"metadata": {"doc_id": "x", "status": "active", "version": "v1"}, "body": "a"},
+        {"metadata": {"doc_id": "x", "status": "active", "version": "v2"}, "body": "b"},
+    ]
+    with pytest.raises(ValueError):
+        select_current_documents(docs)
+
+
+def test_frontmatter_body_keeps_horizontal_rule(tmp_path):
+    path = tmp_path / "doc.md"
+    path.write_text("---\ndoc_id: x\nversion: v1\nstatus: active\n---\n\nFirst part.\n\n---\n\nSecond part.", encoding="utf-8")
+    metadata, body = parse_document(path)
+    assert "Second part." in body

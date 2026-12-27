@@ -37,7 +37,7 @@ def vector_literal(embedding):
 
 
 def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=5)
 
 
 def store_chunks_in_database():

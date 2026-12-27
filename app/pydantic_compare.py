@@ -1,4 +1,4 @@
-"""Final check: 10 Pydantic v1->v2 breaking changes, SpecGuard vs naive."""
+"""Final check: 20 Pydantic v1->v2 breaking changes, SpecGuard vs naive."""
 import time
 
 import numpy as np
