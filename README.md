@@ -6,6 +6,23 @@
 
 ---
 
+## Contents
+
+1. [Problem Statement](#1-problem-statement)
+2. [The Solution & Architecture](#2-the-solution--architecture)
+3. [Key Features](#3-key-features)
+4. [Tech Stack & Why](#4-tech-stack--why-each-component-was-chosen)
+5. [Evaluation — Measured, Not Claimed](#5-evaluation--measured-not-claimed)
+6. [Project Structure](#6-project-structure)
+7. [API](#7-api)
+8. [Security & Cost Notes](#8-security--cost-notes)
+9. [Known Limitations](#9-known-limitations)
+10. [Status](#10-status)
+
+**Headline results (all measured, details in Section 5):** 97.2% vs 66.7% naive baseline on a 36-question golden dataset · 95% vs 20% version purity on 20 real Pydantic breaking changes · RAGAS faithfulness 1.0 (8-question sample) · 14 unit tests passing · 7.45s average latency, honestly reported.
+
+---
+
 ## 1. Problem Statement
 
 Enterprise policies, SOPs, compliance documents and API specifications update constantly. A normal RAG system mixes old and new versions into one vector pool, retrieves whichever chunk looks similar, and lets the LLM answer freely. That design breaks in three ways:
@@ -212,12 +229,42 @@ Then open `http://127.0.0.1:8000/docs` to try the endpoints.
 
 ---
 
+## 7.1 Example
+
+Request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\": \"What is the return window?\"}"
+```
+
+Response shape (answer text varies, structure does not):
+
+```json
+{
+  "question": "What is the return window?",
+  "answer": "Customers may return any product within 15 days of delivery.",
+  "citation": "Customers may return any product within a 15 days return window from the delivery date.",
+  "citations": [{"quote": "...", "section": "Return Window", "version": "v2.0"}],
+  "section": "Return Window",
+  "version": "v2.0",
+  "verified": true
+}
+```
+
+An unanswerable question returns `"verified": false` with an "I don't know" answer instead of a guess.
+
+---
+
 ## 8. Security & Cost Notes
 
 - API keys live only in `.env` (git-ignored, docker-ignored), passed to containers from outside. `.env.example` holds placeholders only.
 - Abstention before the LLM call means unrelated questions cost zero LLM tokens.
 - Evaluation is paced for free-tier rate limits; transient API errors retry with backoff.
 - The local database credentials in `docker-compose.yml` are for development only.
+- There is no authentication on the API yet; do not expose it publicly as-is.
+- Cost per answered question is one Gemini call; abstention before the LLM
+  call costs nothing. No total-cost claim is made because free-tier usage
+  was not billed or measured.
 
 ---
 
@@ -228,6 +275,44 @@ Then open `http://127.0.0.1:8000/docs` to try the endpoints.
 - Historical "as-of" version queries are designed for (via `effective_date`) but not implemented.
 - Sample and real documents share one index; document scoping is future work.
 - Latency is higher than naive RAG by design; caching and streaming are future optimizations.
+
+---
+
+## 9.1 Design Decisions & Trade-offs
+
+| Decision | Alternative | Why this way |
+|---|---|---|
+| Filter versions before retrieval | Retrieve everything, ask LLM to pick newest | Stale text in context leaks into answers; measured 68% conflicting answers in the baseline |
+| Verify citations with code | Ask LLM to self-check | Deterministic string containment cannot be talked into passing |
+| Abstain below a measured threshold | Always answer | A wrong compliance answer costs more than no answer; threshold tuned on score distribution |
+| Hybrid BM25 + vector with RRF | Vector only | Exact terms and codes need keyword search; ranks fuse cleanly, raw scores do not |
+| Top-3 parent sections as context | Top-1 chunk | One ranking mistake should not block the answer; cost is higher latency, measured in Section 5.5 |
+| Registry metadata for PDF/DOCX | Guess version from filename/text | Guessing a version is how stale answers are born |
+
+## 9.2 Reproducing the Numbers
+
+```bash
+pytest -v                          # 14 unit tests, no LLM calls
+python read_documents.py           # golden dataset, 36 questions
+python -m app.baseline             # naive baseline, same 36 questions
+python -m app.pydantic_compare     # version purity, 20 questions
+python -m app.sop_compare          # real hostel SOP, 12 questions
+python -m app.latency_check        # latency, 3 questions
+python -m app.ragas_eval           # RAGAS, 8 questions
+```
+
+Evaluation scripts call Gemini and are paced for free-tier rate limits
+(15 requests/minute observed); a full run takes a few minutes.
+
+## 9.3 Troubleshooting
+
+| Issue | Cause | Fix |
+|---|---|---|
+| Every query takes ~60s | `localhost` in `DATABASE_URL` resolves to IPv6 first on Windows; Docker database listens on IPv4 | Use `127.0.0.1` in `DATABASE_URL` |
+| `KeyError: DATABASE_URL` | `.env` missing the variable | Copy from `.env.example`, no quotes around values |
+| Connection refused on port 5432 | Database container stopped | `docker compose up -d` |
+| Gemini 503 / 429 during evaluation | Free-tier demand/rate limit | Retry-with-backoff handles it; evaluation is paced at 3s per question |
+| Docker container cannot reach database | `localhost` inside a container is the container itself | Point `DATABASE_URL` at `host.docker.internal` |
 
 ---
 
