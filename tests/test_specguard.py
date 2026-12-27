@@ -66,3 +66,16 @@ def test_llm_answer_schema_accepts_valid_json():
 def test_llm_answer_schema_rejects_bad_json():
     with pytest.raises(ValidationError):
         LLMAnswer.model_validate_json('{"answer": "15 days"}')
+
+
+def test_pdf_policy_is_ingested():
+    titles = [chunk["title"] for chunk in all_chunks]
+    assert "Advance Booking" in titles
+    assert "Travel Insurance" in titles
+
+
+def test_stale_pdf_numbers_not_in_chunks():
+    all_text = " ".join(chunk["text"] for chunk in all_chunks)
+    assert "at least 14 days" not in all_text
+    assert "500000 rupees" not in all_text
+    assert "at least 7 days" in all_text

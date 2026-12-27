@@ -153,5 +153,30 @@
     "question": "What is the laptop reimbursement policy?",
     "expected_contains": null,
     "should_answer": false
+  },
+  {
+    "question": "How many days in advance must flight tickets be booked?",
+    "expected_contains": ["7", "seven"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the travel insurance cover amount?",
+    "expected_contains": ["1000000", "1,000,000", "10 lakh", "ten lakh", "1 million"],
+    "should_answer": true
+  },
+  {
+    "question": "Which class of flights can employees book?",
+    "expected_contains": "economy",
+    "should_answer": true
+  },
+  {
+    "question": "How much can I claim for airport transfer?",
+    "expected_contains": ["1500", "1,500"],
+    "should_answer": true
+  },
+  {
+    "question": "What is the train ticket booking policy?",
+    "expected_contains": null,
+    "should_answer": false
   }
 ]

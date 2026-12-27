@@ -1,0 +1,16 @@
+{
+  "travel_policy_v1.pdf": {
+    "doc_id": "travel-policy",
+    "title": "Travel Policy",
+    "version": "v1.0",
+    "effective_date": "2025-01-01",
+    "status": "superseded"
+  },
+  "travel_policy_v2.pdf": {
+    "doc_id": "travel-policy",
+    "title": "Travel Policy",
+    "version": "v2.0",
+    "effective_date": "2026-01-01",
+    "status": "active"
+  }
+}

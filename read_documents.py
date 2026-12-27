@@ -9,6 +9,7 @@ import time
 from dotenv import load_dotenv
 from google import genai
 from pydantic import BaseModel, ValidationError
+from pypdf import PdfReader
 
 load_dotenv()
 llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -27,10 +28,24 @@ def parse_document(path):
 
     return metadata, body
 
+def extract_pdf_text(path):
+    reader = PdfReader(path)
+    pages = [page.extract_text() or "" for page in reader.pages]
+    return "\n".join(pages)
+
+
 documents = []
 for file_path in sorted(Path("sample_data").glob("*.md")):
     metadata, body = parse_document(file_path)
     documents.append({"metadata": metadata, "body": body})
+
+registry = json.loads(Path("sample_data/documents.json").read_text(encoding="utf-8"))
+for file_path in sorted(Path("sample_data").glob("*.pdf")):
+    metadata = registry.get(file_path.name)
+    if metadata is None:
+        print("Skipping PDF without metadata:", file_path.name)
+        continue
+    documents.append({"metadata": metadata, "body": extract_pdf_text(file_path)})
 
 current_documents = [
     doc for doc in documents
@@ -41,31 +56,38 @@ for doc in current_documents:
     print("Current version:", doc["metadata"]["version"])
 
 
+def is_heading(line):
+    words = line.strip().split()
+    return (
+        1 <= len(words) <= 5
+        and not line.strip().endswith((".", ",", ":"))
+        and all(word[0].isupper() for word in words)
+    )
+
+
 def chunk_document(document):
     chunks = []
     current_title = "Introduction"
     current_lines = []
 
+    def save_chunk():
+        text = "\n".join(current_lines).strip()
+        if text:
+            chunks.append({
+                "title": current_title,
+                "text": text,
+                "version": document["metadata"]["version"],
+            })
+
     for line in document["body"].splitlines():
-        if line.startswith("## "):
-            if current_lines:
-                chunks.append({
-                    "title": current_title,
-                    "text": "\n".join(current_lines).strip(),
-                    "version": document["metadata"]["version"],
-                })
+        if line.startswith("## ") or is_heading(line):
+            save_chunk()
             current_title = line.replace("## ", "").strip()
             current_lines = []
         else:
             current_lines.append(line)
 
-    if current_lines:
-        chunks.append({
-            "title": current_title,
-            "text": "\n".join(current_lines).strip(),
-            "version": document["metadata"]["version"],
-        })
-
+    save_chunk()
     return chunks
 
 STOPWORDS = {"what", "is", "the", "of", "a", "an", "in", "on", "for", "to", "and", "or"}
