@@ -20,6 +20,7 @@ QUESTIONS = [
     "Can my parents stay in the hostel guest room and what is the charge?",
     "What is the salary of the hostel warden?",
     "Does the hostel provide a swimming pool?",
+    "At what time does the gate close, what must I do if I return late, and what happens if I am late repeatedly?",
 ]
 
 for question in QUESTIONS:

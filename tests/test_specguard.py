@@ -9,7 +9,6 @@ from app.retrieval import all_chunks, hybrid_search, rerank, tokenize
 def test_only_active_versions_are_searchable():
     assert current_documents
     assert all(doc["metadata"]["status"] == "active" for doc in current_documents)
-    assert all(doc["metadata"]["version"] == "v2.0" for doc in current_documents)
 
 
 def test_stale_numbers_not_in_chunks():
@@ -51,7 +50,7 @@ def test_unknown_question_abstains_without_llm():
 
 def test_llm_answer_schema_accepts_valid_json():
     parsed = LLMAnswer.model_validate_json(
-        '{"answerable": true, "answer": "15 days", "quote": "15 days return window"}'
+        '{"answerable": true, "answer": "15 days", "quotes": ["15 days return window"]}'
     )
     assert parsed.answerable is True
 

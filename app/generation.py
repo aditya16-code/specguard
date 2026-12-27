@@ -21,7 +21,7 @@ def verify_citation(quote, chunk_text):
 class LLMAnswer(BaseModel):
     answerable: bool
     answer: str | None
-    quote: str | None
+    quotes: list[str]
 
 
 def generate_answer(question, chunk_text):
@@ -29,7 +29,7 @@ def generate_answer(question, chunk_text):
 Reply in JSON format with exactly three fields:
 "answerable": true if the document contains information that answers the question, even partially, false only if it contains no relevant information
 "answer": your answer in your own words, or null if not answerable
-"quote": the exact sentence from the document that supports your answer, copied word for word, or null if not answerable
+"quotes": a list of exact sentences from the document that support your answer, each copied word for word. If your answer combines information from different parts of the document, include one quote for each part. Empty list if not answerable
 
 If any sentence in the document directly relates to the question, set "answerable" to true and answer from that sentence. Do not refuse just because step-by-step instructions or extra details are missing.
 
@@ -84,26 +84,36 @@ def answer_question(question):
             "rerank_score": round(best_score, 3),
         }
 
-    quote = generated["quote"] or ""
-    source_chunk = next(
-        (chunk for chunk, _ in top_chunks if verify_citation(quote, chunk["parent_text"])),
-        None,
-    )
-    verified = source_chunk is not None
+    quotes = generated["quotes"] or []
+    citations = []
+    for quote in quotes:
+        source_chunk = next(
+            (chunk for chunk, _ in top_chunks if verify_citation(quote, chunk["parent_text"])),
+            None,
+        )
+        if source_chunk is None:
+            citations = None
+            break
+        citations.append({
+            "quote": quote,
+            "section": source_chunk["title"],
+            "version": source_chunk["version"],
+        })
 
-    if not verified:
+    if not citations:
         return {
             "question": question,
             "answer": "I don't know. The citation could not be verified.",
-            "citation": quote,
+            "citation": quotes[0] if quotes else None,
             "verified": False,
         }
 
     return {
         "question": question,
         "answer": generated["answer"],
-        "citation": quote,
-        "section": source_chunk["title"],
-        "version": source_chunk["version"],
+        "citation": citations[0]["quote"],
+        "citations": citations,
+        "section": citations[0]["section"],
+        "version": citations[0]["version"],
         "verified": True,
     }
