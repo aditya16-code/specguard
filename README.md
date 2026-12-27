@@ -20,8 +20,10 @@ answers **15 days** with a verified citation from v2.0 — never the stale 30.
    from a registry file, `sample_data/documents.json`, because real documents
    carry no frontmatter). A document without registered metadata is skipped,
    never guessed. Only the active version of each document is searchable.
-2. **Section chunking** — documents split on headings so policy clauses are
-   never cut in half; version metadata travels with every chunk.
+2. **Parent-child chunking** — sections split on headings; small child
+   chunks (a sentence or two) are indexed for precise search, while the
+   full parent section is given to the LLM for context. Version metadata
+   travels with every chunk.
 3. **Hybrid search** — BM25 (exact terms, codes, version numbers) + vector
    search (meaning, via sentence-transformers + PostgreSQL/pgvector), fused
    with Reciprocal Rank Fusion. Embedding and reranker models are
@@ -79,8 +81,12 @@ individually afterwards.
 
 Unit tests (`tests/test_specguard.py`, run `pytest -v`) cover version
 filtering, stale-number exclusion across Markdown/PDF/DOCX, citation
-verification, stopword removal, semantic retrieval, abstention, and
-Pydantic schema validation: **13 passed**.
+verification, stopword removal, semantic retrieval, abstention, Pydantic
+schema validation, and parent-child chunking: **14 passed**.
+
+RAGAS evaluation (`python -m app.ragas_eval`, Gemini as judge, 8 answerable
+questions): **faithfulness 1.0000, context precision 0.9286, context
+recall 1.0000**.
 
 ## Tech stack
 
@@ -94,5 +100,6 @@ cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`) · Gemini (`gemini-2.5-flash`)
 Full pipeline working end to end and containerized
 (ingestion → version filter → chunking → hybrid search → reranking →
 LLM generation → verified citation → FastAPI → Docker), scoring 35/36 on
-the golden dataset with 13 unit tests passing.
-Next: RAGAS evaluation, naive-RAG baseline comparison.
+the golden dataset with 14 unit tests passing and RAGAS faithfulness 1.0
+on an 8-question sample.
+Next: naive-RAG baseline comparison.

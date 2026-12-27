@@ -68,7 +68,11 @@ def answer_question(question):
             "rerank_score": round(best_score, 3),
         }
 
-    context = "\n\n".join(chunk["text"] for chunk, _ in top_chunks)
+    parents = []
+    for chunk, _ in top_chunks:
+        if chunk["parent_text"] not in parents:
+            parents.append(chunk["parent_text"])
+    context = "\n\n".join(parents)
     generated = generate_answer(question, context)
 
     if not generated.get("answerable"):
@@ -82,7 +86,7 @@ def answer_question(question):
 
     quote = generated["quote"] or ""
     source_chunk = next(
-        (chunk for chunk, _ in top_chunks if verify_citation(quote, chunk["text"])),
+        (chunk for chunk, _ in top_chunks if verify_citation(quote, chunk["parent_text"])),
         None,
     )
     verified = source_chunk is not None

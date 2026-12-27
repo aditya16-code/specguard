@@ -85,3 +85,9 @@ def test_stale_docx_numbers_not_in_chunks():
     assert "at least 8 characters" not in all_text
     assert "every 90 days" not in all_text
     assert "at least 12 characters" in all_text
+
+
+def test_parent_child_chunking():
+    for chunk in all_chunks:
+        assert chunk["parent_text"]
+        assert len(chunk["parent_text"]) >= len(chunk["text"])

@@ -55,12 +55,15 @@ def store_chunks_in_database():
                 )
                 """
             )
+            cursor.execute(
+                "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS parent_text TEXT"
+            )
             cursor.execute("DELETE FROM chunks")
             for chunk, embedding in zip(all_chunks, chunk_embeddings):
                 cursor.execute(
-                    "INSERT INTO chunks (title, text, version, embedding) "
-                    "VALUES (%s, %s, %s, %s::vector) RETURNING id",
-                    (chunk["title"], chunk["text"], chunk["version"], vector_literal(embedding)),
+                    "INSERT INTO chunks (title, text, parent_text, version, embedding) "
+                    "VALUES (%s, %s, %s, %s, %s::vector) RETURNING id",
+                    (chunk["title"], chunk["text"], chunk["parent_text"], chunk["version"], vector_literal(embedding)),
                 )
                 chunk["id"] = cursor.fetchone()[0]
         connection.commit()

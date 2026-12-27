@@ -1,5 +1,6 @@
 """Document loading and chunking: Markdown frontmatter, DOCX + registry and  PDF + registry."""
 import json
+import re
 from pathlib import Path
 
 from docx import Document as DocxDocument
@@ -72,11 +73,28 @@ def chunk_document(document):
     current_lines = []
 
     def save_chunk():
-        text = "\n".join(current_lines).strip()
-        if text:
+        parent_text = "\n".join(current_lines).strip()
+        if not parent_text:
+            return
+        # Parent-child chunking: small child chunks for precise search,
+        # the full parent section for LLM context.
+        sentences = re.split(r"(?<=[.!?])\s+", parent_text.replace("\n", " "))
+        child_text = ""
+        for sentence in sentences:
+            if child_text and len(child_text) + len(sentence) > 300:
+                chunks.append({
+                    "title": current_title,
+                    "text": child_text.strip(),
+                    "parent_text": parent_text,
+                    "version": document["metadata"]["version"],
+                })
+                child_text = ""
+            child_text += sentence + " "
+        if child_text.strip():
             chunks.append({
                 "title": current_title,
-                "text": text,
+                "text": child_text.strip(),
+                "parent_text": parent_text,
                 "version": document["metadata"]["version"],
             })
 
