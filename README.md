@@ -150,7 +150,7 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | LLM | Gemini `gemini-2.5-flash` via google-genai | Strong free tier, structured JSON output |
 | Ingestion | Hand-written frontmatter parser, pypdf, python-docx | Markdown, PDF and DOCX with registry metadata |
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
-| Testing | pytest (14 tests) | Refactors and migrations guarded |
+| Testing | pytest (19 tests) | Refactors and migrations guarded |
 | Deployment | Docker + Docker Compose | One-command database and app container |
 | CI | GitHub Actions | Every push runs the test suite on a clean machine; badge at the top |
 
