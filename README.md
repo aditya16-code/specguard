@@ -1,7 +1,5 @@
 # SpecGuard — Version-Aware, Citation-Grounded RAG Engine
 
-[![CI](https://github.com/aditya16-code/specguard/actions/workflows/ci.yml/badge.svg)](https://github.com/aditya16-code/specguard/actions/workflows/ci.yml)
-
 ### Retrieval · Verification · Abstention · Evaluation-Engineered GenAI Backend
 
 > **A version-aware RAG engine that answers only from the current version of a document, proves every answer with a code-verified citation, and says "I don't know" instead of hallucinating — built for environments where policies change frequently and wrong answers are costly.**
@@ -130,7 +128,7 @@ Redis is the scale-out path). Every answer emits a structured JSON log
 with retrieval, rerank and total milliseconds. Importing the code does
 not touch the database: chunk sync into pgvector happens once in the
 FastAPI lifespan, through a connection pool, with an in-memory vector
-fallback so tests and CI run without Postgres.
+fallback so tests run without Postgres.
 
 ### 3.10 Two-Layer Abstention
 
@@ -154,7 +152,6 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
 | Testing | pytest (19 tests) | Refactors and migrations guarded |
 | Deployment | Docker + Docker Compose | One-command database and app container |
-| CI | GitHub Actions | Every push runs the test suite on a clean machine; badge at the top |
 
 ---
 
