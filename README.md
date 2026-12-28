@@ -19,7 +19,7 @@
 9. [Known Limitations](#9-known-limitations)
 10. [Status](#10-status)
 
-**Headline results (all measured, details in Section 5):** 97.2% vs 66.7% naive baseline on a 36-question golden dataset · 95% vs 20% version purity on 20 real Pydantic breaking changes · RAGAS faithfulness 1.0 (8-question sample) · 19 unit tests passing · 7.45s average latency, honestly reported.
+**Headline results (all measured, details in Section 5):** 92/100 vs ~74/100 naive baseline on a 100-question end-to-end eval (Groq `gpt-oss-20b` generation, Gemini Flash-Lite query translation) · retrieval Recall@3 81.4%, stale leakage 0/86 · 19 unit tests passing.
 
 ---
 
@@ -62,13 +62,14 @@ flowchart LR
     C -- Yes --> D[Parent-Child Chunking]
     D --> E[BM25 Index]
     D --> F[Embeddings -> PostgreSQL/pgvector]
-    G[User Question] --> H[Hybrid Search + RRF]
+    G[User Question] --> QT[Hinglish? Gemini Flash-Lite translation]
+    QT --> H[Hybrid Search + RRF]
     E --> H
     F --> H
     H --> I[Cross-Encoder Reranking]
     I --> J{Score below -5?}
     J -- Yes --> K[I don't know - no LLM call]
-    J -- No --> L[Gemini: answer + quotes, Pydantic-validated]
+    J -- No --> L[Groq gpt-oss-20b: answer + quotes, Pydantic-validated]
     L --> M{Answerable?}
     M -- No --> K
     M -- Yes --> N{Citation verified in source?}
@@ -100,7 +101,7 @@ A multilingual cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`) reads the question
 
 ### 3.5 Structured Generation with Pydantic Validation
 
-Gemini (`gemini-2.5-flash`) receives only the retrieved sections and must return JSON: `answerable`, `answer`, `quotes`. The output is validated against a Pydantic schema; malformed output triggers a retry with backoff instead of a crash. Multi-part answers return one quote per claim, and **every** quote is verified.
+Groq (`openai/gpt-oss-20b`) receives only the retrieved sections and must return JSON: `answerable`, `answer`, `quotes`. The output is validated against a Pydantic schema; malformed output triggers a retry with backoff instead of a crash. Multi-part answers return one quote per claim, and **every** quote is verified.
 
 ### 3.6 Deterministic Citation Verification
 
@@ -147,7 +148,8 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | Embeddings | sentence-transformers `paraphrase-multilingual-MiniLM-L12-v2` | Meaning search, Hinglish support, 384-dim vectors |
 | Vector store | PostgreSQL 16 + pgvector | Persistent vectors, SQL cosine search, production-shaped |
 | Reranker | `mmarco-mMiniLMv2-L12-H384-v1` cross-encoder | Precision on top candidates, abstention signal |
-| LLM | Gemini `gemini-2.5-flash` via google-genai | Strong free tier, structured JSON output |
+| Generation LLM | Groq `openai/gpt-oss-20b` | Fast inference, JSON mode, Pydantic-validated |
+| Query translation / RAGAS judge | Gemini `gemini-3.5-flash-lite` | Hinglish questions translated before retrieval; different family from generator for judging |
 | Ingestion | Hand-written frontmatter parser, pypdf, python-docx | Markdown, PDF and DOCX with registry metadata |
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
 | Testing | pytest (19 tests) | Refactors and migrations guarded |
@@ -159,46 +161,30 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 
 ![Evaluation results](docs/evaluation.png)
 
-### 5.1 Golden Dataset vs Naive Baseline
+### 5.1 100-Question End-to-End Evaluation (Current System)
 
-36 questions (answerable, stale-version traps, semantic paraphrases, Hinglish, should-abstain) over five sample policies. The naive baseline has no version filter, vector-only retrieval, no citation check and no enforced abstention.
+100 questions (normal, Hinglish, typo, multi-part, stale-version traps and 20 should-abstain) over the sample policies, real hostel SOP and Pydantic guides. Generation: Groq `openai/gpt-oss-20b`. Hinglish questions are translated to English before retrieval by Gemini `gemini-3.5-flash-lite`; English-looking questions skip translation via a regex/marker check. The naive baseline uses the same model and questions with no version filter, vector-only retrieval, no translation, no reranking, no citation check and no enforced abstention.
 
-| System | Score | Conflicting old+new answers |
-|---|---|---|
-| Naive RAG baseline | 24/36 = 66.7% | 17/25 answerable (68%) |
-| SpecGuard | 35/36 = 97.2% | 0 |
-
-The one SpecGuard failure was an LLM over-refusal, fixed via prompt and verified individually afterwards. A 36/36 claim is not made because no full run measured it.
-
-### 5.2 Version-Purity Check (Real Breaking Changes)
-
-20 questions on real Pydantic v1.10 → v2.x breaking changes (`.dict()` → `.model_dump()`, `@validator` → `@field_validator`, `class Config` → `model_config`, and 17 more), scored for **version purity**: the current v2 API must be present and the deprecated v1 API absent.
-
-| System | Version-pure answers |
+| System | Score |
 |---|---|
-| Naive RAG | 4/20 = 20% |
-| SpecGuard | 19/20 = 95% |
+| Naive RAG baseline | ~74/100 (see scoring note) |
+| SpecGuard | **92/100** |
 
-A lenient substring check scored both systems 95% — because naive RAG dumped both versions into most answers. Accuracy alone hid the contamination; purity exposed it.
+Scoring note: the baseline abstained correctly on 16 of 20 unanswerable questions but in different wording ("the document does not mention..."), which strict string scoring counted as failures (~58/100 strict). The ~74 figure counts those correct refusals, verified by reading the outputs. SpecGuard's 8 misses: Hinglish translation variance, English typos (translation is skipped for English-looking questions by design), one notice-period false answer, and document-mixing between sample and real SOPs.
 
-### 5.3 RAGAS
+Hinglish handling was measured during development: batch 1 improved 17/25 → 21/25 (query expansion also applied in the reranker) → 24/25 on the larger model, 22/25 on the final `gpt-oss-20b` configuration. Dictionary expansion alone was a temporary fix; query translation is the general solution.
 
-Gemini as judge, 8 answerable questions: **faithfulness 1.0000, context precision 0.9286, context recall 1.0000**. Small sample, same model family as generator — reported with that caveat.
+Reproduce: `python -m app.eval100 0 25` and `python -m app.baseline100 0 25` (batches of 25 for free-tier limits).
 
-### 5.4 Real-Document Check
+### 5.2 RAGAS
 
-12 questions on a real institute hostel SOP PDF: SpecGuard 11/12 with verified citations, naive RAG 12/12 by answer content. SpecGuard's one miss was a citation rejected over PDF text spacing (`Minimum95%` vs `Minimum 95%`), fixed by normalizing the verifier. On a single-version document, naive RAG answers well; SpecGuard's advantage is verifiability, guaranteed abstention, and version safety when documents change.
+A 30-question RAGAS run (Groq answers, Gemini judge) is prepared with answers cached; the judge run is pending provider availability.
 
-### 5.5 Latency (Honest Trade-off)
+### 5.3 Latency (Honest Trade-off)
 
-| System | Average latency (3 questions) |
-|---|---|
-| Naive RAG | 0.98s |
-| SpecGuard | 7.45s |
+Sample end-to-end answers on Groq measure roughly 1.1–2.9s (retrieval under a second: hybrid search 0.27s, reranking 0.35s in profiling). A clean 10-question average on the current configuration is pending. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
 
-Retrieval itself is under a second (hybrid search 0.27s, reranking 0.35s); generation with larger verified context dominates. Correctness is traded for latency, measured and stated. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
-
-### 5.6 Retrieval Evaluation (No LLM Calls)
+### 5.4 Retrieval Evaluation (No LLM Calls)
 
 86 labeled questions (direct, paraphrase, Hinglish and typo variants)
 measured against the expected section, retrieval only:
@@ -213,7 +199,7 @@ The improvement came from inspecting misses: Hinglish query expansion
 ("chhutti" also searches "leave") and giving the reranker the section
 title with the chunk text. Reproduce with `python -m app.retrieval_eval`.
 
-### 5.7 Unit Tests
+### 5.5 Unit Tests
 
 19 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
 
@@ -226,13 +212,16 @@ specguard/
 ├── main.py                  # FastAPI app: GET /health, POST /ask
 ├── read_documents.py        # Compatibility wrapper, runs evaluation
 ├── golden_dataset.json      # 36-question evaluation set
+├── golden_dataset_100.json  # 100-question end-to-end eval set
 ├── Dockerfile
 ├── docker-compose.yml       # PostgreSQL + pgvector
 ├── requirements.txt
 ├── app/
 │   ├── ingestion.py         # MD/PDF/DOCX loading, registry, version filter, chunking
 │   ├── retrieval.py         # BM25, embeddings, pgvector, RRF, reranking
-│   ├── generation.py        # Gemini, Pydantic schema, citation verification, abstention
+│   ├── generation.py        # Groq generation, Gemini query translation, citation verification, abstention
+│   ├── eval100.py           # 100-question end-to-end eval
+│   ├── baseline100.py       # Naive baseline, same 100 questions
 │   ├── evaluation.py        # Golden dataset scoring
 │   ├── baseline.py          # Naive RAG baseline (36 questions)
 │   ├── pydantic_compare.py  # Version-purity check (20 questions)
@@ -252,7 +241,7 @@ specguard/
 - `POST /ask` — body `{"question": "..."}`, optionally `"as_of": "YYYY-MM-DD"` for historical queries; returns the answer with citations, section, document version, `doc_id` and `verified` flag; abstains with `verified: false` when evidence is missing or unverified
 - `POST /ingest` — multipart upload (`file`, `doc_id`, `title`, `version`, `effective_date`, `status`) to add a document with registered metadata
 
-Run locally (requires `GEMINI_API_KEY` and `DATABASE_URL` in a local `.env`, see `.env.example`):
+Run locally (requires `GROQ_API_KEY`, `GEMINI_API_KEY` and `DATABASE_URL` in a local `.env`, see `.env.example`):
 
 ```bash
 docker compose up -d        # PostgreSQL + pgvector
@@ -306,7 +295,7 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 - Evaluation is paced for free-tier rate limits; transient API errors retry with backoff.
 - The local database credentials in `docker-compose.yml` are for development only.
 - There is no authentication on the API yet; do not expose it publicly as-is.
-- Cost per answered question is one Gemini call; abstention before the LLM
+- Cost per answered question is one Groq call (plus one Gemini translation call for Hinglish questions); abstention before the LLM
   call costs nothing. No total-cost claim is made because free-tier usage
   was not billed or measured.
 
@@ -317,10 +306,10 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 - The chunks table is rebuilt on server startup; production ingestion would be separate and incremental. Documents added through `/ingest` are indexed after a restart.
 - No authentication yet — do not expose the API publicly. No OCR for scanned PDFs and no page-number citations yet.
 - Sample and real documents share one index; document scoping/filtering is future work, so retrieval can mix similar documents.
-- The answer cache is in-memory and per-instance; Redis is the scale-out path. Streaming responses are not implemented, and latency is higher than naive RAG by design (measured in Section 5.5).
+- The answer cache is in-memory and per-instance; Redis is the scale-out path. Streaming responses are not implemented, and latency is higher than naive RAG by design (measured in Section 5.3).
 - Historical as-of queries search in memory rather than through pgvector; fine at this scale, not yet optimized for large corpora.
 - Heading detection for PDF/DOCX is heuristic and can mis-split unusual layouts, tables or wrapped headings.
-- Evaluation sets are small (36 / 20 / 12 / 8 questions) and the RAGAS judge is the same model family as the generator; numbers are reported with those caveats.
+- English typos are not corrected because translation is skipped for English-looking questions. LLM steps vary between runs, so scores can move by a few questions.
 - Single-worker assumption: multiple Uvicorn workers would each rebuild the chunks table and desync in-memory chunk IDs.
 
 ---
@@ -333,23 +322,19 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 | Verify citations with code | Ask LLM to self-check | Deterministic string containment cannot be talked into passing |
 | Abstain below a measured threshold | Always answer | A wrong compliance answer costs more than no answer; threshold tuned on score distribution |
 | Hybrid BM25 + vector with RRF | Vector only | Exact terms and codes need keyword search; ranks fuse cleanly, raw scores do not |
-| Top-3 parent sections as context | Top-1 chunk | One ranking mistake should not block the answer; cost is higher latency, measured in Section 5.5 |
+| Top-3 parent sections as context | Top-1 chunk | One ranking mistake should not block the answer; cost is higher latency, measured in Section 5.3 |
 | Registry metadata for PDF/DOCX | Guess version from filename/text | Guessing a version is how stale answers are born |
 
 ## 9.2 Reproducing the Numbers
 
 ```bash
 pytest -v                          # 19 unit tests, no LLM calls
-python read_documents.py           # golden dataset, 36 questions
-python -m app.baseline             # naive baseline, same 36 questions
-python -m app.pydantic_compare     # version purity, 20 questions
-python -m app.sop_compare          # real hostel SOP, 12 questions
-python -m app.latency_check        # latency, 3 questions
-python -m app.ragas_eval           # RAGAS, 8 questions
+python -m app.eval100 0 25         # 100-question eval, batches of 25
+python -m app.baseline100 0 25     # naive baseline, same questions
+python -m app.ragas_eval           # RAGAS, 30 questions (answers cached)
 ```
 
-Evaluation scripts call Gemini and are paced for free-tier rate limits
-(15 requests/minute observed); a full run takes a few minutes.
+Evaluation scripts call Groq/Gemini and are paced for free-tier rate limits (Groq daily request caps observed); run in batches.
 
 ## 9.3 Troubleshooting
 
@@ -358,11 +343,11 @@ Evaluation scripts call Gemini and are paced for free-tier rate limits
 | Every query takes ~60s | `localhost` in `DATABASE_URL` resolves to IPv6 first on Windows; Docker database listens on IPv4 | Use `127.0.0.1` in `DATABASE_URL` |
 | `KeyError: DATABASE_URL` | `.env` missing the variable | Copy from `.env.example`, no quotes around values |
 | Connection refused on port 5432 | Database container stopped | `docker compose up -d` |
-| Gemini 503 / 429 during evaluation | Free-tier demand/rate limit | Retry-with-backoff handles it; evaluation is paced at 3s per question |
+| Groq/Gemini 503 / 429 during evaluation | Free-tier demand/rate limit | Retry-with-backoff handles transient errors; run evals in batches of 25 |
 | Docker container cannot reach database | `localhost` inside a container is the container itself | Point `DATABASE_URL` at `host.docker.internal` |
 
 ---
 
 ## 10. Status
 
-Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 97.2% vs 66.7% naive baseline on the golden dataset, 95% vs 20% version purity on real Pydantic breaking changes, RAGAS faithfulness 1.0 on an 8-question sample, 19 unit tests passing.
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 19 unit tests passing. Pending: 30-question RAGAS judge run, latency re-measurement, document scoping and guardrails.
