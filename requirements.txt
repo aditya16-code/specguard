@@ -2,7 +2,8 @@
 fastapi
 uvicorn
 pydantic>=2
-google-genai
+google-genai  # RAGAS judge only
+groq
 python-dotenv
 rank-bm25
 sentence-transformers
@@ -14,4 +15,5 @@ python-docx
 pytest
 ragas
 datasets
-instructor[google-genai]  # required at runtime by ragas Gemini judge
+instructor[google-genai  # RAGAS judge only
+groq]  # required at runtime by ragas Gemini judge

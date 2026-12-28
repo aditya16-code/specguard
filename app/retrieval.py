@@ -131,12 +131,15 @@ def vector_search(question, top_k=2):
 
 
 HINGLISH = {
-    "chhutti": "leave", "bimari": "sick", "ghar": "home", "kaam": "work",
+    "chhutti": "leave", "bimari": "sick leave", "ghar": "work from home remote", "kaam": "work",
     "khana": "meal food", "kharcha": "expense claim", "aakhri": "deadline",
     "tareekh": "deadline date", "yatra": "travel", "bima": "insurance",
     "kahan": "where sent", "bheja": "sent", "saal": "annual year",
     "roz": "per day daily", "kitna": "how much limit", "kitni": "how many",
-    "paisa": "fare amount", "pehle": "advance before",
+    "paisa": "fare amount", "pehle": "advance before", "din": "days",
+    "aayega": "issued within", "mangni": "apply submit advance",
+    "sakta": "allowed may", "sakte": "allowed may", "milta": "allowance entitled",
+    "milti": "entitled days", "return": "product return window refund", "period": "window days", "seema": "window limit", "samay": "time window",
 }
 
 
@@ -173,6 +176,7 @@ def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
 
 def rerank(question, candidates, top_k=3):
     start = time.time()
+    question = expand_query(question)
     pairs = [(question, chunk["title"] + ": " + chunk["text"]) for chunk, _ in candidates]
     scores = reranker.predict(pairs)
     ranked = sorted(zip(candidates, scores), key=lambda item: item[1], reverse=True)

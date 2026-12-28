@@ -6,17 +6,21 @@ import time
 
 from dotenv import load_dotenv
 from google import genai
+from groq import Groq
 from pydantic import BaseModel, ValidationError
 
 from app.ingestion import chunk_document, documents
 from app.retrieval import embedding_model, hybrid_search, last_timings, rerank
 
 load_dotenv()
-llm_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+llm_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+LLM_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+TRANSLATION_MODEL = os.getenv("GEMINI_TRANSLATION_MODEL", "gemini-2.5-flash-lite")
+gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 _cache = {}
 
-TRANSIENT_MARKERS = ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "timeout", "Timeout")
+TRANSIENT_MARKERS = ("429", "503", "rate_limit", "overloaded", "timeout", "Timeout")
 
 
 def _tokens(text):
@@ -78,15 +82,13 @@ Question: {question}"""
 
     for attempt in range(3):
         try:
-            response = llm_client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config={
-                    "response_mime_type": "application/json",
-                    "response_schema": LLMAnswer,
-                },
+            response = llm_client.chat.completions.create(
+                model=LLM_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"},
+                temperature=0,
             )
-            parsed = LLMAnswer.model_validate_json(response.text)
+            parsed = LLMAnswer.model_validate_json(response.choices[0].message.content)
             return parsed.model_dump()
         except (ValidationError, ValueError) as error:
             if attempt == 2:
@@ -133,6 +135,46 @@ def _chunks_as_of(as_of):
     return chunks, embeddings
 
 
+_translation_cache = {}
+
+
+def translate_query(question):
+    """Translate Hinglish/other-language questions to English for retrieval.
+
+    English questions pass through unchanged. Falls back to the original
+    question if translation fails, so retrieval never breaks on this step.
+    """
+    key = question.strip().lower()
+    hinglish_markers = {
+        "kya", "kitna", "kitni", "kitne", "kaise", "kahan", "kab", "hai",
+        "hain", "mein", "ka", "ki", "ke", "se", "ko", "aur", "nahi",
+        "chhutti", "kharcha", "paisa", "ghar", "kaam", "saal", "din",
+    }
+    words = set(re.findall(r"[a-z]+", key))
+    if not (words & hinglish_markers) and question.isascii():
+        return question
+    if key in _translation_cache:
+        return _translation_cache[key]
+    try:
+        response = gemini_client.models.generate_content(
+            model=TRANSLATION_MODEL,
+            contents=(
+                "Rewrite this question in clear English, correcting any "
+                "spelling mistakes. If it is already English, return it "
+                "with spelling mistakes corrected. Preserve technical terms, "
+                "API names, error codes and version numbers exactly as "
+                "written (for example Pydantic v2, pgvector, BM25, "
+                "model_dump). Return only the question, nothing else."
+                f"\n\n{question}"
+            ),
+        )
+        translated = response.text.strip() or question
+    except Exception:
+        translated = question
+    _translation_cache[key] = translated
+    return translated
+
+
 def answer_question(question, as_of=None):
     cache_key = (question.strip().lower(), as_of)
     if cache_key in _cache:
@@ -141,12 +183,13 @@ def answer_question(question, as_of=None):
         print(json.dumps({"event": "ask", "cached": True, "question": question}))
         return cached
     started = time.time()
+    search_question = translate_query(question)
     if as_of:
         chunks, embeddings = _chunks_as_of(as_of)
-        candidates = hybrid_search(question, top_k=20, chunks=chunks, embeddings=embeddings)
+        candidates = hybrid_search(search_question, top_k=20, chunks=chunks, embeddings=embeddings)
     else:
-        candidates = hybrid_search(question, top_k=20)
-    top_chunks = rerank(question, candidates, top_k=3)
+        candidates = hybrid_search(search_question, top_k=20)
+    top_chunks = rerank(search_question, candidates, top_k=3)
     best_chunk, best_score = top_chunks[0]
 
     if best_score < -5:

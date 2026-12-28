@@ -1,0 +1,822 @@
+[
+  {
+    "question": "What is the return window?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How many days do I have to send the product back?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Within how many days can customers return a product?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Return period kitna hai?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Product return karne ki samay seema?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How long does a refund take?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "When will I get my money back?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Refund kitne din mein aayega?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Where is the refund sent?",
+    "expected_contains": [
+      "payment method"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Refund kahan bheja jata hai?",
+    "expected_contains": [
+      "payment method"
+    ],
+    "should_answer": true,
+    "category": "hinglish"
+  },
+  {
+    "question": "How many days of annual leave do employees get?",
+    "expected_contains": [
+      "24",
+      "twenty-four",
+      "twenty four"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How much vacation time do I get every year?",
+    "expected_contains": [
+      "24",
+      "twenty-four",
+      "twenty four"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Saal mein kitni chhutti milti hai?",
+    "expected_contains": [
+      "24",
+      "twenty-four",
+      "twenty four"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How many sick leaves are allowed per year?",
+    "expected_contains": [
+      "12",
+      "twelve"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Bimari ki chhutti kitni hai?",
+    "expected_contains": [
+      "12",
+      "twelve"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How many days in advance should I apply for leave?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Leave kitne din pehle mangni hai?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Can I work from home?",
+    "expected_contains": [
+      "2",
+      "two"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Ghar se kaam kar sakte hain kya?",
+    "expected_contains": [
+      "2",
+      "two"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the meal allowance per day?",
+    "expected_contains": [
+      "800",
+      "eight hundred"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Daily food budget on travel?",
+    "expected_contains": [
+      "800",
+      "eight hundred"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Khana khane ke liye roz kitna allowance milta hai?",
+    "expected_contains": [
+      "800",
+      "eight hundred"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the hotel expense limit per night?",
+    "expected_contains": [
+      "5000",
+      "5,000",
+      "five thousand"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Hotel ka kharcha kitna claim kar sakte hain?",
+    "expected_contains": [
+      "5000",
+      "5,000",
+      "five thousand"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the expense claim deadline?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Kharcha claim karne ki aakhri tareekh?",
+    "expected_contains": [
+      "15",
+      "fifteen"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the cab fare limit?",
+    "expected_contains": [
+      "1000",
+      "1,000",
+      "one thousand"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Taxi ka kitna paisa milega?",
+    "expected_contains": [
+      "1000",
+      "1,000",
+      "one thousand"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How many days in advance must flight tickets be booked?",
+    "expected_contains": [
+      "7",
+      "seven"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Kitne din pehle flight book karni hai?",
+    "expected_contains": [
+      "7",
+      "seven"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the travel insurance cover?",
+    "expected_contains": [
+      "1000000",
+      "1,000,000",
+      "10 lakh",
+      "ten lakh",
+      "1 million",
+      "one million"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Yatra bima kitna hai?",
+    "expected_contains": [
+      "1000000",
+      "1,000,000",
+      "10 lakh",
+      "ten lakh",
+      "1 million",
+      "one million"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Which flight class is allowed?",
+    "expected_contains": [
+      "economy"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "What is the airport transfer claim limit?",
+    "expected_contains": [
+      "1500",
+      "1,500"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How long must my password be?",
+    "expected_contains": [
+      "12",
+      "twelve"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Password kitna lamba hona chahiye?",
+    "expected_contains": [
+      "12",
+      "twelve"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How often must I change my password?",
+    "expected_contains": [
+      "60",
+      "sixty"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Password kab badalna padta hai?",
+    "expected_contains": [
+      "60",
+      "sixty"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How do I enable two factor authentication?",
+    "expected_contains": [
+      "authenticator"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "2FA kaise enable karein?",
+    "expected_contains": [
+      "authenticator"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "How do I convert a Pydantic model to a dict?",
+    "expected_contains": [
+      "model_dump"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "How do I convert a model to JSON?",
+    "expected_contains": [
+      "model_dump_json"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "How do I parse a dictionary into a model?",
+    "expected_contains": [
+      "model_validate"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "Which decorator validates a field?",
+    "expected_contains": [
+      "field_validator"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "How do I configure a Pydantic model?",
+    "expected_contains": [
+      "model_config"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "Where is BaseSettings imported from?",
+    "expected_contains": [
+      "pydantic_settings"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "How do I copy a model?",
+    "expected_contains": [
+      "model_copy"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "Which setting allows ORM objects?",
+    "expected_contains": [
+      "from_attributes"
+    ],
+    "should_answer": true,
+    "category": "trap"
+  },
+  {
+    "question": "What are the annual and sick leave days?",
+    "expected_contains": [
+      "24"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Meal allowance and hotel limit kitna hai?",
+    "expected_contains": [
+      "800"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Return window and refund time?",
+    "expected_contains": [
+      "15"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Password length and expiry?",
+    "expected_contains": [
+      "12"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Flight booking advance and insurance cover?",
+    "expected_contains": [
+      "7",
+      "one million"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Cab fare and airport transfer limit?",
+    "expected_contains": [
+      "1000",
+      "1,000"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Work from home days and leave approval advance?",
+    "expected_contains": [
+      "2",
+      "two"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Expense claim deadline and meal allowance?",
+    "expected_contains": [
+      "15"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Two factor authentication and password length?",
+    "expected_contains": [
+      "authenticator"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "Annual leave and work from home policy?",
+    "expected_contains": [
+      "24"
+    ],
+    "should_answer": true,
+    "category": "multi"
+  },
+  {
+    "question": "What is the retrun window?",
+    "expected_contains": [
+      "15"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "How many anual leave days?",
+    "expected_contains": [
+      "24"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Meal allowence per day?",
+    "expected_contains": [
+      "800"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Pasword minimum length?",
+    "expected_contains": [
+      "12"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Hotel limt per night?",
+    "expected_contains": [
+      "5000",
+      "5,000"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Refnd kitne din mein?",
+    "expected_contains": [
+      "5",
+      "five"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Sick leeve kitni hai?",
+    "expected_contains": [
+      "12"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Flight bookng advance days?",
+    "expected_contains": [
+      "7"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Cab faer limit?",
+    "expected_contains": [
+      "1000",
+      "1,000"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "Travel insurence cover?",
+    "expected_contains": [
+      "1000000",
+      "1,000,000",
+      "10 lakh"
+    ],
+    "should_answer": true,
+    "category": "typo"
+  },
+  {
+    "question": "What is the salary of the CEO?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the warranty period?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "Do you offer free shipping?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the company address?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the maternity leave policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "How many public holidays are there?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the flight ticket budget?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "Is there a gym membership allowance?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the laptop reimbursement policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the train ticket booking policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "Is biometric login supported?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the paternity leave policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "How many casual leaves are there?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the bonus policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "Is there a car allowance?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the notice period?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "How many festival holidays?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the relocation allowance?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "Is there a stock option plan?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the dress code policy?",
+    "expected_contains": null,
+    "should_answer": false,
+    "category": "abstain"
+  },
+  {
+    "question": "What is the return window in days?",
+    "expected_contains": [
+      "15"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Annual leave entitlement?",
+    "expected_contains": [
+      "24"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Sick leave entitlement?",
+    "expected_contains": [
+      "12"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Meal allowance limit?",
+    "expected_contains": [
+      "800"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Hotel limit amount?",
+    "expected_contains": [
+      "5000",
+      "5,000"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Password expiry period?",
+    "expected_contains": [
+      "60"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Flight class for employees?",
+    "expected_contains": [
+      "economy"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Airport transfer amount?",
+    "expected_contains": [
+      "1500",
+      "1,500"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Leave approval through which portal?",
+    "expected_contains": [
+      "portal"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Refund method details?",
+    "expected_contains": [
+      "payment method"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Work from home with whose approval?",
+    "expected_contains": [
+      "manager"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  },
+  {
+    "question": "Claim deadline through which portal?",
+    "expected_contains": [
+      "portal"
+    ],
+    "should_answer": true,
+    "category": "normal"
+  }
+]
