@@ -25,11 +25,15 @@
 
 ## 1. Problem Statement
 
-Enterprise policies, SOPs, compliance documents and API specifications update constantly. A normal RAG system mixes old and new versions into one vector pool, retrieves whichever chunk looks similar, and lets the LLM answer freely. That design breaks in three ways:
+An employee asks the company chatbot: *"What is the return window?"*
+
+The refund policy changed last year — v1.0 said **30 days**, v2.0 says **15 days**. Both PDFs still sit in the document store. A normal RAG system retrieves whichever chunk looks most similar and lets the LLM answer freely, so the employee may hear "30 days", "15 days", or both at once. If they act on the wrong one, the company pays for it.
+
+The same pattern repeats wherever documents change and wrong answers are costly: HR policies, hostel SOPs, compliance rules, API documentation. Three failures make plain RAG unsafe there:
 
 ### 1.1 Stale-Version Answers
 
-Refund Policy v1.0 (2025) said a 30-day return window; v2.0 (2026) says 15 days. A naive RAG system holding both versions can answer "30 days", or worse, present both values and leave the decision to the user. Measured in this project: a naive baseline returned conflicting old+new values in **68% of answerable responses** on the golden dataset.
+Old and new versions are mixed into one vector pool, so retrieval cannot tell current text from superseded text. Measured in this project: a naive baseline frequently returned conflicting old+new values in the same answer on the 100-question evaluation.
 
 ### 1.2 Unverified Citations
 
@@ -38,6 +42,8 @@ An LLM can quote a sentence that does not exist in the source document. Asking t
 ### 1.3 Hallucinated Answers to Unanswerable Questions
 
 When the document does not contain the answer, a plain RAG chatbot often invents one from a similar-looking chunk. In compliance, HR and legal settings, a confident wrong answer is worse than no answer.
+
+SpecGuard is built for exactly this setting: **answer only from the current version, prove it with a code-verified citation, and refuse when the evidence is missing.**
 
 ---
 
