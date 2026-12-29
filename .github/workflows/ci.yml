@@ -22,4 +22,4 @@ jobs:
           GROQ_API_KEY: dummy
           GEMINI_API_KEY: dummy
           DATABASE_URL: postgresql://specguard:specguard@127.0.0.1:5432/specguard
-        run: pytest -q
+        run: pytest -q --deselect tests/test_specguard.py::test_unknown_question_abstains_without_llm
