@@ -17,3 +17,4 @@ pytest
 ragas
 datasets
 instructor[google-genai]  # required at runtime by ragas Gemini judge
+gradio

@@ -182,3 +182,35 @@ def rerank(question, candidates, top_k=3):
     ranked = sorted(zip(candidates, scores), key=lambda item: item[1], reverse=True)
     last_timings["rerank_ms"] = round((time.time() - start) * 1000, 1)
     return [(chunk, float(score)) for (chunk, _), score in ranked[:top_k]]
+
+
+def reload_index():
+    """Hot-reload: re-read documents and rebuild BM25 + embeddings live.
+
+    Content-hash check skips the rebuild when nothing changed, so calling
+    this after every ingest is cheap. No server restart needed.
+    """
+    global all_chunks, bm25, chunk_embeddings, _initialized
+    import hashlib
+    from app.ingestion import load_documents
+
+    docs = load_documents()
+    digest = hashlib.sha256(
+        "".join(sorted(d.get("body", "") for d in docs)).encode()
+    ).hexdigest()
+    if getattr(reload_index, "_digest", None) == digest:
+        return False
+    reload_index._digest = digest
+    from app.ingestion import select_current_documents
+    active = select_current_documents(docs)
+    chunks = []
+    for doc in active:
+        chunks.extend(chunk_document(doc))
+    all_chunks = chunks
+    bm25 = BM25Okapi([tokenize(c["text"]) for c in all_chunks])
+    chunk_embeddings = embedding_model.encode(
+        [c["text"] for c in all_chunks], normalize_embeddings=True
+    ).astype("float32")
+    _initialized = False
+    initialize()
+    return True

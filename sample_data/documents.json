@@ -40,5 +40,26 @@
     "version": "v1.0",
     "effective_date": "2026-01-01",
     "status": "active"
+  },
+  "DAA-AKTU-Last-5-Years-Combined.pdf": {
+    "doc_id": "DAA-AKTU-Last-5-Years-Combined",
+    "title": "DAA-AKTU-Last-5-Years-Combined",
+    "version": "v1.0",
+    "effective_date": "2026-12-29",
+    "status": "active"
+  },
+  "DAA-Unit1-Book.pdf": {
+    "doc_id": "DAA_UNIT1",
+    "title": "DAA_UNIT1",
+    "version": "v1.0",
+    "effective_date": "2026-12-29",
+    "status": "active"
+  },
+  "Aditya_Agarwal_Resume (2).pdf": {
+    "doc_id": "Resume",
+    "title": "Aditya_Agarwal_Resume (2)\n",
+    "version": "v1.0",
+    "effective_date": "2026-12-29",
+    "status": "active"
   }
 }

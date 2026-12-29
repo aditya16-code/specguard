@@ -176,6 +176,10 @@ def translate_query(question):
 
 
 def answer_question(question, as_of=None):
+    from app.guardrails import check
+    blocked = check(question)
+    if blocked:
+        return {"answer": blocked, "verified": False, "citations": []}
     cache_key = (question.strip().lower(), as_of)
     if cache_key in _cache:
         cached = dict(_cache[cache_key])
