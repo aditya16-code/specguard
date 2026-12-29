@@ -78,17 +78,21 @@ def build_dataset():
 
 def main():
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    judge = llm_factory("gemini-3.5-flash-lite", provider="google", client=client)
+    judge = llm_factory("gemini-3.1-flash-lite", provider="google", client=client)
     metrics = [
         Faithfulness(llm=judge),
         ContextPrecision(llm=judge),
         ContextRecall(llm=judge),
     ]
-    dataset = build_dataset()
+    import sys
+    start = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    count = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+    dataset = build_dataset().select(range(start, min(start + count, 30)))
+    print(f"Evaluating questions {start}-{start + len(dataset) - 1} ({len(dataset) * 3} judge jobs)")
     results = evaluate(
         dataset,
         metrics=metrics,
-        run_config=RunConfig(max_workers=2, timeout=300),
+        run_config=RunConfig(max_workers=1, timeout=300, max_retries=10, max_wait=90),
     )
     print(results)
 

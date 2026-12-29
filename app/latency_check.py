@@ -1,43 +1,34 @@
-"""Latency check: SpecGuard vs naive on 3 questions."""
+"""Latency: 10 questions, SpecGuard end-to-end, Groq generation."""
+import statistics
 import time
 
-import numpy as np
-
-from app.generation import answer_question, llm_client
-from app.ingestion import chunk_document, documents
-from app.retrieval import embedding_model
+from app.generation import answer_question
 
 QUESTIONS = [
-    "How do I convert a Pydantic model to a dict?",
-    "How do I write a field validator in Pydantic?",
-    "How do I make a Pydantic model immutable?",
+    "What is the return window?",
+    "How many days of annual leave do employees get?",
+    "What is the meal expense limit?",
+    "Saal mein kitni chhutti milti hai?",
+    "What is the password expiry period?",
+    "How long is the notice period?",
+    "What does model_dump do in Pydantic v2?",
+    "Refund kitne din mein aayega?",
+    "What is the work from home policy?",
+    "What is the travel approval limit?",
 ]
 
-chunks = []
-for d in documents:
-    if d["metadata"]["doc_id"] == "pydantic-guide":
-        chunks.extend(chunk_document(d))
-embeddings = embedding_model.encode([c["text"] for c in chunks], normalize_embeddings=True).astype("float32")
 
-def naive(question):
-    q = embedding_model.encode([question], normalize_embeddings=True).astype("float32")[0]
-    top = np.argsort(embeddings @ q)[::-1][:3]
-    context = "\n\n".join(chunks[i]["parent_text"] for i in top)
-    prompt = f"Answer the question using the document text below.\n\nDocument:\n{context}\n\nQuestion: {question}"
-    r = llm_client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-    return r.text.strip()
+def main():
+    times = []
+    for q in QUESTIONS:
+        start = time.perf_counter()
+        result = answer_question(q)
+        elapsed = time.perf_counter() - start
+        times.append(elapsed)
+        print(f"{elapsed:.2f}s verified={result.get('verified')} {q}")
+        time.sleep(3)
+    print(f"\nAverage: {statistics.mean(times):.2f}s  Median: {statistics.median(times):.2f}s  Min: {min(times):.2f}s  Max: {max(times):.2f}s")
 
-spec_times, naive_times = [], []
-for question in QUESTIONS:
-    start = time.time()
-    answer_question(question)
-    spec_times.append(time.time() - start)
-    time.sleep(3)
-    start = time.time()
-    naive(question)
-    naive_times.append(time.time() - start)
-    time.sleep(3)
-    print(question)
-    print(f"  SpecGuard {spec_times[-1]:.2f}s | Naive {naive_times[-1]:.2f}s")
 
-print(f"Avg latency SpecGuard: {sum(spec_times)/len(spec_times):.2f}s | Naive: {sum(naive_times)/len(naive_times):.2f}s")
+if __name__ == "__main__":
+    main()

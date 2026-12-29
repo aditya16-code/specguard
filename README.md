@@ -184,11 +184,17 @@ Reproduce: `python -m app.eval100 0 25` and `python -m app.baseline100 0 25` (ba
 
 ### 5.2 RAGAS
 
-A 30-question RAGAS run (Groq answers, Gemini judge) is prepared with answers cached; the judge run is pending provider availability.
+30 questions, Groq `gpt-oss-20b` answers, judge `gemini-3.1-flash-lite` (run in batches of 5 for free-tier limits):
+
+| Metric | Score |
+|---|---|
+| Faithfulness | **0.9600** |
+| Context precision | **0.8833** |
+| Context recall | **0.9667** |
 
 ### 5.3 Latency (Honest Trade-off)
 
-Sample end-to-end answers on Groq measure roughly 1.1–2.9s (retrieval under a second: hybrid search 0.27s, reranking 0.35s in profiling). A clean 10-question average on the current configuration is pending. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
+10 questions end-to-end on Groq `gpt-oss-20b` (including Hinglish translation where needed): **average 1.92s, median 1.61s, min 1.32s, max 3.67s** (first question includes warm-up). Retrieval and reranking together stay under a second on most questions; generation dominates. Profiling also caught a real bug: `localhost` in `DATABASE_URL` caused a 60-second IPv6 timeout on Windows; using `127.0.0.1` cut hybrid search from 60.20s to 0.27s.
 
 ### 5.4 Retrieval Evaluation (No LLM Calls)
 
@@ -356,4 +362,4 @@ Evaluation scripts call Groq/Gemini and are paced for free-tier rate limits (Gro
 
 ## 10. Status
 
-Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 19 unit tests passing. Pending: 30-question RAGAS judge run, latency re-measurement, document scoping and guardrails.
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 19 unit tests passing. RAGAS (30 questions, judge `gemini-3.1-flash-lite`): faithfulness 0.9600, context precision 0.8833, context recall 0.9667. Average latency 1.92s over 10 questions. Pending: document scoping and guardrails.

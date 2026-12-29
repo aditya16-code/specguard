@@ -2,7 +2,7 @@
 fastapi
 uvicorn
 pydantic>=2
-google-genai  # RAGAS judge only
+google-genai  # query translation + RAGAS judge
 groq
 python-dotenv
 rank-bm25
@@ -11,9 +11,9 @@ numpy
 psycopg[binary,pool]
 pypdf
 python-docx
+python-multipart
 # Evaluation / testing
 pytest
 ragas
 datasets
-instructor[google-genai  # RAGAS judge only
-groq]  # required at runtime by ragas Gemini judge
+instructor[google-genai]  # required at runtime by ragas Gemini judge
