@@ -205,12 +205,17 @@ def rewrite_query(question):
         response = gemini_client.models.generate_content(
             model=TRANSLATION_MODEL,
             contents=(
-                "Rewrite this vague question as one clear, specific "
-                "English question suitable for searching policy "
-                "documents. Keep the original meaning; do not add "
-                "facts, amounts or assumptions. Preserve technical "
-                "terms, API names, error codes and version numbers "
-                "exactly. Return only the rewritten question."
+                "Rewrite this vague question as one short, simple, "
+                "specific English question in everyday words, like "
+                "a person asking HR. Example: 'Any travel expense "
+                "provided from company side?' becomes 'What travel "
+                "expenses does the company cover?' Avoid formal "
+                "words like official, regulation, approval process, "
+                "policy framework. Keep the original meaning; do "
+                "not add facts, amounts or assumptions. Preserve "
+                "technical terms, API names, error codes and "
+                "version numbers exactly. Return only the "
+                "rewritten question."
                 f"\n\n{question}"
             ),
         )
