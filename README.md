@@ -80,31 +80,6 @@ SpecGuard fixes each failure with a code-enforced rule, not a prompt request:
 | Long sections weaken embeddings | **Parent-child chunking** — small child chunks for precise search, full parent section for LLM context |
 | "It works" claimed without proof | **Measured evaluation** — golden dataset, naive baseline, version-purity check, RAGAS, unit tests, latency profiling |
 
-```mermaid
-flowchart LR
-    A[Documents: MD / PDF / DOCX] --> B[Metadata Registry]
-    B --> C{Active version?}
-    C -- No --> X[Skipped, never indexed]
-    C -- Yes --> D[Parent-Child Chunking]
-    D --> E[BM25 Index]
-    D --> F[Embeddings -> PostgreSQL/pgvector]
-    G[User Question] --> QT[Hinglish? Gemini Flash-Lite translation]
-    QT --> H[Hybrid Search + RRF]
-    E --> H
-    F --> H
-    H --> I[Cross-Encoder Reranking]
-    I --> J{Score below -5?}
-    J -- Yes --> K[I don't know - no LLM call]
-    J -- No --> L[Groq gpt-oss-20b: answer + quotes, Pydantic-validated]
-    L --> M{Answerable?}
-    M -- No --> K
-    M -- Yes --> N{Citation verified in source?}
-    N -- No --> O[Rejected]
-    N -- Yes --> P[Answer + Citation + Version]
-```
-
----
-
 ![SpecGuard architecture](docs/architecture.png)
 
 ## 3. Key Features
