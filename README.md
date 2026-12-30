@@ -165,7 +165,8 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | Vector store | PostgreSQL 16 + pgvector | Persistent vectors, SQL cosine search, production-shaped |
 | Reranker | `mmarco-mMiniLMv2-L12-H384-v1` cross-encoder | Precision on top candidates, abstention signal |
 | Generation LLM | Groq `openai/gpt-oss-20b` | Fast inference, JSON mode, Pydantic-validated |
-| Query translation / RAGAS judge | Gemini `gemini-3.5-flash-lite` | Hinglish questions translated before retrieval; different family from generator for judging |
+| Query translation | Gemini `gemini-3.5-flash-lite` | Hinglish questions translated before retrieval |
+| RAGAS judge | Gemini `gemini-3.1-flash-lite` | Different family from the Groq generator for judging |
 | Ingestion | Hand-written frontmatter parser, pypdf, python-docx | Markdown, PDF and DOCX with registry metadata |
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
 | Testing | pytest (22 tests) | Refactors and migrations guarded |
