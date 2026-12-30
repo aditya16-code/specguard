@@ -27,6 +27,20 @@
 
 The public demo runs the `demo-lite` branch: the same version filtering, document scoping, citation verification, two-layer abstention and guardrails, but with API embeddings (Jina) + Jina reranking and in-memory search so it fits Render's 512 MB free tier. The full local pipeline on `main` (MiniLM embeddings + cross-encoder reranking + PostgreSQL/pgvector) is what the evaluation numbers below were measured on. Demo uploads are password-gated and reset on restart.
 
+### Demo Screenshots
+
+| Current Version (`v2.0` — Verified) | Historical Query (`as_of: 2025-06-01` → `v1.0`) |
+|---|---|
+| ![Current version verified answer](docs/demo-v2-verified.png) | ![Historical as-of query returning v1.0](docs/demo-as-of-v1.png) |
+
+| Hinglish Query | Abstention (`I don't know`) |
+|---|---|
+| ![Hinglish query verified answer](docs/demo-hinglish.png) | ![Unanswerable question abstained](docs/demo-abstained.png) |
+
+| Prompt-Injection Guardrail (`0 ms`) | Admin Upload (Password-Gated, Live Reload) |
+|---|---|
+| ![Prompt injection blocked in 0 ms](docs/demo-guardrail.png) | ![Password-gated admin document upload](docs/demo-admin-ingest.png) |
+
 ---
 
 ## 1. Problem Statement
