@@ -21,8 +21,13 @@ from app.ingestion import chunk_document, current_documents
 load_dotenv()
 
 STOPWORDS = {"what", "is", "the", "of", "a", "an", "in", "on", "for", "to", "and", "or"}
-EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
-EMBEDDING_DIM = int(os.getenv("GEMINI_EMBEDDING_DIM", "768"))
+EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "jina").strip().lower()
+if EMBEDDING_PROVIDER == "jina":
+    EMBEDDING_MODEL = os.getenv("JINA_EMBEDDING_MODEL", "jina-embeddings-v3")
+    EMBEDDING_DIM = int(os.getenv("JINA_EMBEDDING_DIM", "1024"))
+else:
+    EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+    EMBEDDING_DIM = int(os.getenv("GEMINI_EMBEDDING_DIM", "768"))
 CACHE_PATH = Path(__file__).resolve().parent.parent / ".cache" / "embeddings.npz"
 
 last_timings = {}
@@ -85,8 +90,27 @@ def _save_disk_cache(cache):
         print("Embedding cache save failed:", error)
 
 
+def _embed_batch_jina(batch):
+    """One Jina embeddings call. Raises on failure (caller retries)."""
+    import requests
+    key = os.getenv("JINA_API_KEY")
+    if not key:
+        raise RuntimeError("JINA_API_KEY not set")
+    response = requests.post(
+        "https://api.jina.ai/v1/embeddings",
+        json={"model": EMBEDDING_MODEL, "task": "text-matching",
+              "dimensions": EMBEDDING_DIM, "input": batch},
+        timeout=20,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"},
+    )
+    response.raise_for_status()
+    data = sorted(response.json()["data"], key=lambda item: item["index"])
+    return _normalize([item["embedding"] for item in data])
+
+
 def embed_texts(texts):
-    """Embed texts via Gemini API; L2-normalized float32 array.
+    """Embed texts via API (Jina by default); L2-normalized float32 array.
 
     Chunk embeddings are cached on disk keyed by SHA-256 of
     model + text, so cold starts reuse vectors instead of burning
@@ -98,22 +122,26 @@ def embed_texts(texts):
     cache = _load_disk_cache()
     missing = list(dict.fromkeys(t for t in texts if _text_key(t) not in cache))
     if missing:
-        from google.genai import types
-        # Free tier: max 100 texts per batch AND 100 embed requests
-        # per minute, so pace batches and retry after a 429.
-        # Cache is saved per batch, so progress survives a failure.
-        total_batches = (len(missing) + 49) // 50
-        for start in range(0, len(missing), 50):
-            print(f"Embedding batch {start // 50 + 1}/{total_batches}...", flush=True)
-            batch = missing[start:start + 50]
+        # Jina: generous free quota, no pacing needed. Gemini: max
+        # 100 texts/batch and 100 requests/minute, so pace batches.
+        batch_size = 100 if EMBEDDING_PROVIDER == "jina" else 50
+        total_batches = (len(missing) + batch_size - 1) // batch_size
+        for start in range(0, len(missing), batch_size):
+            print(f"Embedding batch {start // batch_size + 1}/{total_batches}...", flush=True)
+            batch = missing[start:start + batch_size]
             for attempt in range(3):
                 try:
-                    response = _client().models.embed_content(
-                        model=EMBEDDING_MODEL,
-                        contents=batch,
-                        config=types.EmbedContentConfig(
-                            output_dimensionality=EMBEDDING_DIM),
-                    )
+                    if EMBEDDING_PROVIDER == "jina":
+                        vectors = _embed_batch_jina(batch)
+                    else:
+                        from google.genai import types
+                        response = _client().models.embed_content(
+                            model=EMBEDDING_MODEL,
+                            contents=batch,
+                            config=types.EmbedContentConfig(
+                                output_dimensionality=EMBEDDING_DIM),
+                        )
+                        vectors = _normalize([e.values for e in response.embeddings])
                     break
                 except Exception as error:
                     if "429" not in str(error) or attempt == 2:
@@ -121,11 +149,10 @@ def embed_texts(texts):
                     wait = 60 if len(missing) > 10 else 3
                     print(f"Embedding rate limit, waiting {wait}s...", flush=True)
                     time.sleep(wait)
-            vectors = _normalize([e.values for e in response.embeddings])
             for text, vector in zip(batch, vectors):
                 cache[_text_key(text)] = vector
             _save_disk_cache(cache)
-            if start + 50 < len(missing):
+            if EMBEDDING_PROVIDER != "jina" and start + batch_size < len(missing):
                 time.sleep(31)
     return _normalize(np.stack([cache[_text_key(t)] for t in texts]))
 
