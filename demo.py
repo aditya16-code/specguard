@@ -337,7 +337,7 @@ def ask(question, as_of, scope=ALL_DOCUMENTS):
     try:
         result = answer_question(q, as_of=as_of_clean, doc_id=doc_id)
     except Exception as error:
-        print("Demo ask failed:", repr(error))
+        import traceback; traceback.print_exc(); print("Demo ask failed:", repr(error), flush=True)
         return _render_notice(
             "ERROR",
             "pill-red",
@@ -481,7 +481,7 @@ def ingest(file, doc_id, title, version, effective_date, password):
     try:
         message, ok = _ingest(file, doc_id, title, version, effective_date, password)
     except Exception as error:
-        print("Demo ingest failed:", repr(error))
+        import traceback; traceback.print_exc(); print("Demo ingest failed:", repr(error), flush=True)
         return "Ingestion failed due to a server error.", gr.update(), gr.update()
 
     if ok:
