@@ -322,7 +322,7 @@ def ask(question, as_of, scope=ALL_DOCUMENTS):
             '<div class="sg-empty">'
             'Enter a policy question above, or click one of the demo scenarios to try SpecGuard.'
             '</div>'
-        )
+        ), gr.update()
 
     as_of_clean = (as_of or "").strip() or None
     if as_of_clean and not _is_valid_date(as_of_clean):
@@ -330,7 +330,7 @@ def ask(question, as_of, scope=ALL_DOCUMENTS):
             "INVALID DATE",
             "pill-amber",
             "Please enter the 'As of date' in YYYY-MM-DD format (e.g. 2025-06-01).",
-        )
+        ), gr.update()
 
     doc_id = None if scope in (None, "", ALL_DOCUMENTS) else scope
     started = time.time()
@@ -342,7 +342,7 @@ def ask(question, as_of, scope=ALL_DOCUMENTS):
             "ERROR",
             "pill-red",
             "Something went wrong while processing this question. Please try again.",
-        )
+        ), gr.update()
     elapsed_ms = round((time.time() - started) * 1000)
 
     verified = bool(result.get("verified"))
@@ -373,13 +373,17 @@ def ask(question, as_of, scope=ALL_DOCUMENTS):
             f'{html.escape(str(c.get("version", "")))}</span></div>'
         )
 
-    return (
+    card = (
         '<div class="sg-card">'
         f'  <div class="sg-pills">{pills}</div>'
         f'  <p class="sg-answer">{html.escape(str(result.get("answer", "")))}</p>'
         f'  {evidence_html}'
         '</div>'
     )
+    suggestion = result.get("suggested_query")
+    if suggestion:
+        return card, gr.update(value="", placeholder=f'Try: "{suggestion}"')
+    return card, gr.update()
 
 
 def _supersede_other_md_versions(sample: Path, doc_id: str, keep_name: str) -> None:
@@ -519,7 +523,8 @@ def _unlock_ingest_ui():
 
 
 def run_preset(q, d):
-    return q, d, ALL_DOCUMENTS, ask(q, d, ALL_DOCUMENTS)
+    card, _ = ask(q, d, ALL_DOCUMENTS)
+    return q, d, ALL_DOCUMENTS, card
 
 
 EMPTY_STATE = (
@@ -588,8 +593,8 @@ with gr.Blocks(title="SpecGuard — Version-Aware RAG") as demo:
 
     out = gr.HTML(EMPTY_STATE)
 
-    btn.click(ask, [question, as_of, scope], out)
-    question.submit(ask, [question, as_of, scope], out)
+    btn.click(ask, [question, as_of, scope], [out, question])
+    question.submit(ask, [question, as_of, scope], [out, question])
     clear_btn.click(clear_all, None, [question, as_of, scope, out])
     for chip, (_, q, d) in zip(chips, PRESETS):
         chip.click(

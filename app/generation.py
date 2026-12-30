@@ -106,7 +106,7 @@ If any sentence in the document directly relates to the question, set "answerabl
             time.sleep(5 * (attempt + 1))
 
 
-def _abstain(question, answer, citation=None, rerank_score=None):
+def _abstain(question, answer, citation=None, rerank_score=None, suggested_query=None):
     return {
         "question": question,
         "answer": answer,
@@ -117,6 +117,7 @@ def _abstain(question, answer, citation=None, rerank_score=None):
         "doc_id": None,
         "verified": False,
         "rerank_score": rerank_score,
+        "suggested_query": suggested_query,
     }
 
 
@@ -272,21 +273,16 @@ def answer_question(question, as_of=None, doc_id=None):
     best_chunk, best_score = top_chunks[0]
 
     if best_score < _threshold():
-        # Second chance: rewrite the vague question into a specific
-        # search query and retry retrieval once. The threshold does
-        # not move, so unanswerable questions still abstain.
-        rewritten = rewrite_query(question)
-        if rewritten.strip().lower() != search_question.strip().lower():
-            retry_chunks = _search(rewritten)
-            if retry_chunks and retry_chunks[0][1] > best_score:
-                top_chunks = retry_chunks
-                best_chunk, best_score = top_chunks[0]
-                search_question = rewritten
-    if best_score < _threshold():
+        # Do not silently re-search. Suggest a clearer phrasing and
+        # let the user decide whether to ask it.
+        suggestion = rewrite_query(question)
+        if suggestion.strip().lower() == question.strip().lower():
+            suggestion = None
         return _abstain(
             question,
             "I don't know. The documents do not contain this information.",
             rerank_score=round(best_score, 3),
+            suggested_query=suggestion,
         )
 
     parents = []
