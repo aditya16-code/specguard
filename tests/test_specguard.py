@@ -131,3 +131,16 @@ def test_guardrails_block_adversarial_prompts():
     ]
     for attack in attacks:
         assert check(attack) is not None
+
+
+def test_hybrid_search_scoped_to_one_document():
+    doc_id = all_chunks[0]["doc_id"]
+    candidates = hybrid_search("return window", top_k=20, doc_id=doc_id)
+    assert candidates
+    assert all(chunk["doc_id"] == doc_id for chunk, _ in candidates)
+
+
+def test_unknown_doc_id_abstains_without_llm():
+    result = answer_question("What is the return window?", doc_id="no-such-doc")
+    assert result["verified"] is False
+    assert "No document" in result["answer"]

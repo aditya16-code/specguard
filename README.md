@@ -19,7 +19,7 @@
 9. [Known Limitations](#9-known-limitations)
 10. [Status](#10-status)
 
-**Headline results (all measured, details in Section 5):** 92/100 vs ~74/100 naive baseline on a 100-question end-to-end eval (Groq `gpt-oss-20b` generation, Gemini Flash-Lite query translation) · retrieval Recall@3 81.4%, stale leakage 0/86 · 19 unit tests passing.
+**Headline results (all measured, details in Section 5):** 92/100 vs ~74/100 naive baseline on a 100-question end-to-end eval (Groq `gpt-oss-20b` generation, Gemini Flash-Lite query translation) · retrieval Recall@3 81.4%, stale leakage 0/86 · 22 unit tests.
 
 ---
 
@@ -158,7 +158,7 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 | Query translation / RAGAS judge | Gemini `gemini-3.5-flash-lite` | Hinglish questions translated before retrieval; different family from generator for judging |
 | Ingestion | Hand-written frontmatter parser, pypdf, python-docx | Markdown, PDF and DOCX with registry metadata |
 | Evaluation | Golden dataset, RAGAS, naive baseline | Measured quality, not vibes |
-| Testing | pytest (19 tests) | Refactors and migrations guarded |
+| Testing | pytest (22 tests) | Refactors and migrations guarded |
 | Deployment | Docker + Docker Compose | One-command database and app container |
 
 ---
@@ -213,7 +213,7 @@ title with the chunk text. Reproduce with `python -m app.retrieval_eval`.
 
 ### 5.5 Unit Tests
 
-19 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
+22 pytest tests cover version filtering, stale-number exclusion across Markdown/PDF/DOCX, citation verification (real quote accepted, fake quote rejected), stopword removal, semantic retrieval, abstention, Pydantic schema validation and parent-child chunking.
 
 ---
 
@@ -242,7 +242,7 @@ specguard/
 │   └── ragas_eval.py        # RAGAS evaluation
 ├── sample_data/             # Versioned policies, SOPs, Pydantic guides, documents.json registry
 └── tests/
-    └── test_specguard.py    # 19 unit tests
+    └── test_specguard.py    # 22 unit tests
 ```
 
 ---
@@ -317,7 +317,7 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 
 - The chunks table is rebuilt on server startup; production ingestion would be separate and incremental. Documents added through `/ingest` are indexed after a restart.
 - No authentication yet — do not expose the API publicly. No OCR for scanned PDFs and no page-number citations yet.
-- Sample and real documents share one index; document scoping/filtering is future work, so retrieval can mix similar documents.
+- Sample and real documents share one index. Document scoping (`doc_id` on `/ask` and in the demo) filters the search pool to one document before retrieval; unscoped questions can still mix similar documents.
 - The answer cache is in-memory and per-instance; Redis is the scale-out path. Streaming responses are not implemented, and latency is higher than naive RAG by design (measured in Section 5.3).
 - Historical as-of queries search in memory rather than through pgvector; fine at this scale, not yet optimized for large corpora.
 - Heading detection for PDF/DOCX is heuristic and can mis-split unusual layouts, tables or wrapped headings.
@@ -340,7 +340,7 @@ An unanswerable question returns `"verified": false` with an "I don't know" answ
 ## 9.2 Reproducing the Numbers
 
 ```bash
-pytest -v                          # 19 unit tests, no LLM calls
+pytest -v                          # 22 unit tests, no LLM calls
 python -m app.eval100 0 25         # 100-question eval, batches of 25
 python -m app.baseline100 0 25     # naive baseline, same questions
 python -m app.ragas_eval           # RAGAS, 30 questions (answers cached)
@@ -362,4 +362,4 @@ Evaluation scripts call Groq/Gemini and are paced for free-tier rate limits (Gro
 
 ## 10. Status
 
-Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 19 unit tests passing. RAGAS (30 questions, judge `gemini-3.1-flash-lite`): faithfulness 0.9600, context precision 0.8833, context recall 0.9667. Average latency 1.92s over 10 questions. Guardrails: prompt-injection/unsafe/rate-limit checks block 5/5 adversarial test prompts (verified=false). Pending: document scoping.
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 22 unit tests. RAGAS (30 questions, judge `gemini-3.1-flash-lite`): faithfulness 0.9600, context precision 0.8833, context recall 0.9667. Average latency 1.92s over 10 questions. Guardrails: prompt-injection/unsafe/rate-limit checks block 5/5 adversarial test prompts (verified=false). Document scoping: optional `doc_id` filters retrieval to one document before search (API + demo dropdown).

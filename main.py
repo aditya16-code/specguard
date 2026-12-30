@@ -23,6 +23,8 @@ app = FastAPI(title="SpecGuard", lifespan=lifespan)
 class QuestionRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     as_of: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # Optional document scope: only this doc_id is searched.
+    doc_id: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class Citation(BaseModel):
@@ -53,7 +55,7 @@ def health():
 
 @app.post("/ask", response_model=AnswerResponse)
 def ask(request: QuestionRequest):
-    return answer_question(request.question, as_of=request.as_of)
+    return answer_question(request.question, as_of=request.as_of, doc_id=request.doc_id)
 
 
 @app.post("/ingest")

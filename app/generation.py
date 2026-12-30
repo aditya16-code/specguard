@@ -10,7 +10,7 @@ from groq import Groq
 from pydantic import BaseModel, ValidationError
 
 from app.ingestion import chunk_document, documents
-from app.retrieval import embedding_model, hybrid_search, last_timings, rerank
+from app.retrieval import available_doc_ids, embedding_model, hybrid_search, last_timings, rerank
 
 load_dotenv()
 llm_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
@@ -117,11 +117,13 @@ def _abstain(question, answer, citation=None, rerank_score=None):
     }
 
 
-def _chunks_as_of(as_of):
+def _chunks_as_of(as_of, doc_id=None):
     """Chunks from the version effective on as_of (YYYY-MM-DD) per doc_id."""
     by_doc = {}
     for doc in documents:
         meta = doc["metadata"]
+        if doc_id is not None and meta["doc_id"] != doc_id:
+            continue
         if meta["effective_date"] <= as_of:
             current = by_doc.get(meta["doc_id"])
             if current is None or meta["effective_date"] > current["metadata"]["effective_date"]:
@@ -175,12 +177,23 @@ def translate_query(question):
     return translated
 
 
-def answer_question(question, as_of=None):
+def answer_question(question, as_of=None, doc_id=None):
+    """Answer from active documents, optionally scoped to one doc_id.
+
+    doc_id=None searches every active document. With a doc_id, only
+    that document's chunks are searched, so similar documents (for
+    example a sample SOP and the real SOP) cannot mix in one answer.
+    """
     from app.guardrails import check
     blocked = check(question)
     if blocked:
-        return {"answer": blocked, "verified": False, "citations": []}
-    cache_key = (question.strip().lower(), as_of)
+        return _abstain(question, blocked)
+    if doc_id is not None and doc_id not in available_doc_ids():
+        return _abstain(
+            question,
+            f"I don't know. No document with doc_id '{doc_id}' is indexed.",
+        )
+    cache_key = (question.strip().lower(), as_of, doc_id)
     if cache_key in _cache:
         cached = dict(_cache[cache_key])
         cached["cached"] = True
@@ -189,11 +202,16 @@ def answer_question(question, as_of=None):
     started = time.time()
     search_question = translate_query(question)
     if as_of:
-        chunks, embeddings = _chunks_as_of(as_of)
+        chunks, embeddings = _chunks_as_of(as_of, doc_id=doc_id)
         candidates = hybrid_search(search_question, top_k=20, chunks=chunks, embeddings=embeddings)
     else:
-        candidates = hybrid_search(search_question, top_k=20)
+        candidates = hybrid_search(search_question, top_k=20, doc_id=doc_id)
     top_chunks = rerank(search_question, candidates, top_k=3)
+    if not top_chunks:
+        return _abstain(
+            question,
+            "I don't know. The documents do not contain this information.",
+        )
     best_chunk, best_score = top_chunks[0]
 
     if best_score < -5:

@@ -149,10 +149,28 @@ def expand_query(question):
     return question + " " + " ".join(extra) if extra else question
 
 
-def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
+def available_doc_ids():
+    """doc_ids present in the current (active-version) index."""
+    return sorted({chunk["doc_id"] for chunk in all_chunks if chunk.get("doc_id")})
+
+
+def hybrid_search(question, top_k=20, chunks=None, embeddings=None, doc_id=None):
+    """Hybrid BM25 + vector search.
+
+    doc_id scopes the search to one document: the pool is filtered
+    BEFORE searching (like the version filter), so chunks from other
+    documents can never enter the ranking or the answer context.
+    """
     start = time.time()
     question = expand_query(question)
+    if chunks is None and doc_id is not None:
+        scoped = [i for i, c in enumerate(all_chunks) if c.get("doc_id") == doc_id]
+        chunks = [all_chunks[i] for i in scoped]
+        embeddings = chunk_embeddings[scoped] if scoped else chunk_embeddings[:0]
     pool_chunks = chunks if chunks is not None else all_chunks
+    if not pool_chunks:
+        last_timings["retrieval_ms"] = round((time.time() - start) * 1000, 1)
+        return []
     if chunks is None:
         bm25_scores = bm25.get_scores(tokenize(question))
         vector_results = vector_search(question, top_k=min(50, len(pool_chunks)))
@@ -175,6 +193,8 @@ def hybrid_search(question, top_k=20, chunks=None, embeddings=None):
 
 
 def rerank(question, candidates, top_k=3):
+    if not candidates:
+        return []
     start = time.time()
     question = expand_query(question)
     pairs = [(question, chunk["title"] + ": " + chunk["text"]) for chunk, _ in candidates]
