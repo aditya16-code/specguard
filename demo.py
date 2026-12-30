@@ -562,7 +562,8 @@ def clear_all():
 
 with gr.Blocks(title="SpecGuard — Version-Aware RAG") as demo:
     header = gr.HTML(_render_header())
-    gr.HTML(QUERY_GUIDE)
+    with gr.Accordion("Important: How to ask — specific questions get verified answers", open=False):
+        gr.HTML(QUERY_GUIDE)
 
     question = gr.Textbox(
         label="Question",
