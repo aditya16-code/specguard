@@ -250,6 +250,17 @@ body, .gradio-container {
     font-family: ui-monospace, SFMono-Regular, monospace;
 }
 .sg-metric strong { color: #e2e8f0; font-weight: 600; }
+
+.sg-guide { border: 1px solid #232838; border-radius: 12px; padding: 14px 16px; margin: 4px 0 10px; background: #10141f; }
+.sg-guide-title { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #c7cede; margin-bottom: 10px; }
+.sg-guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .sg-guide-grid { grid-template-columns: 1fr; } }
+.sg-guide-head { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.sg-guide-bad { color: #f0b35e; }
+.sg-guide-good { color: #4ade80; }
+.sg-guide-item { font-size: 13px; color: #aab4c8; margin: 3px 0; }
+.sg-guide-tip { font-size: 12.5px; color: #8b96ad; margin-top: 10px; line-height: 1.5; }
+
 .sg-section-label {
     margin: 14px 0 4px;
     font-size: 11px;
@@ -518,12 +529,35 @@ EMPTY_STATE = (
 )
 
 
+QUERY_GUIDE = """
+<div class="sg-guide">
+  <div class="sg-guide-title">How to ask — specific questions get verified answers</div>
+  <div class="sg-guide-grid">
+    <div>
+      <div class="sg-guide-head sg-guide-bad">Too vague (may abstain)</div>
+      <div class="sg-guide-item">“Any travel expense provided from company side?”</div>
+      <div class="sg-guide-item">“Tell me about leave.”</div>
+      <div class="sg-guide-item">“What about refunds?”</div>
+    </div>
+    <div>
+      <div class="sg-guide-head sg-guide-good">Specific (verified + cited)</div>
+      <div class="sg-guide-item">“What travel expenses does the company cover?”</div>
+      <div class="sg-guide-item">“How many days of annual leave do employees get?”</div>
+      <div class="sg-guide-item">“What is the return window in the current refund policy?”</div>
+    </div>
+  </div>
+  <div class="sg-guide-tip">Tip: name the exact thing you want (amount, days, deadline), pick a Document scope when you know it, and use As of date to ask about an older policy version. Hinglish works too — “Khana khane ke liye roz kitna allowance milta hai?”</div>
+</div>
+"""
+
+
 def clear_all():
     return "", "", ALL_DOCUMENTS, EMPTY_STATE
 
 
 with gr.Blocks(title="SpecGuard — Version-Aware RAG") as demo:
     header = gr.HTML(_render_header())
+    gr.HTML(QUERY_GUIDE)
 
     question = gr.Textbox(
         label="Question",

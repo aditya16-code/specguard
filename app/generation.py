@@ -186,6 +186,40 @@ def translate_query(question):
     return translated
 
 
+_rewrite_cache = {}
+
+
+def rewrite_query(question):
+    """Rewrite a vague question into a specific search query.
+
+    Used only as a second chance when the first retrieval abstains:
+    "Any travel expense provided from company side?" becomes "What
+    travel expenses does the company cover?" Falls back to the
+    original question on any failure.
+    """
+    key = question.strip().lower()
+    if key in _rewrite_cache:
+        return _rewrite_cache[key]
+    try:
+        response = gemini_client.models.generate_content(
+            model=TRANSLATION_MODEL,
+            contents=(
+                "Rewrite this vague question as one clear, specific "
+                "English question suitable for searching policy "
+                "documents. Keep the original meaning; do not add "
+                "facts, amounts or assumptions. Preserve technical "
+                "terms, API names, error codes and version numbers "
+                "exactly. Return only the rewritten question."
+                f"\n\n{question}"
+            ),
+        )
+        rewritten = response.text.strip() or question
+    except Exception:
+        rewritten = question
+    _rewrite_cache[key] = rewritten
+    return rewritten
+
+
 def answer_question(question, as_of=None, doc_id=None):
     """Answer from active documents, optionally scoped to one doc_id.
 
@@ -215,12 +249,21 @@ def answer_question(question, as_of=None, doc_id=None):
         return cached
     started = time.time()
     search_question = translate_query(question)
-    if as_of:
-        chunks, embeddings = _chunks_as_of(as_of, doc_id=doc_id)
-        candidates = hybrid_search(search_question, top_k=20, chunks=chunks, embeddings=embeddings)
-    else:
-        candidates = hybrid_search(search_question, top_k=20, doc_id=doc_id)
-    top_chunks = rerank(search_question, candidates, top_k=3)
+
+    def _search(query):
+        if as_of:
+            chunks, embeddings = _chunks_as_of(as_of, doc_id=doc_id)
+            found = hybrid_search(query, top_k=20, chunks=chunks, embeddings=embeddings)
+        else:
+            found = hybrid_search(query, top_k=20, doc_id=doc_id)
+        return rerank(query, found, top_k=3)
+
+    def _threshold():
+        return (ABSTENTION_THRESHOLD
+                if last_timings.get("rerank_backend") in ("jina", "cohere")
+                else COSINE_ABSTENTION_THRESHOLD)
+
+    top_chunks = _search(search_question)
     if not top_chunks:
         return _abstain(
             question,
@@ -228,10 +271,18 @@ def answer_question(question, as_of=None, doc_id=None):
         )
     best_chunk, best_score = top_chunks[0]
 
-    threshold = (ABSTENTION_THRESHOLD
-                 if last_timings.get("rerank_backend") in ("jina", "cohere")
-                 else COSINE_ABSTENTION_THRESHOLD)
-    if best_score < threshold:
+    if best_score < _threshold():
+        # Second chance: rewrite the vague question into a specific
+        # search query and retry retrieval once. The threshold does
+        # not move, so unanswerable questions still abstain.
+        rewritten = rewrite_query(question)
+        if rewritten.strip().lower() != search_question.strip().lower():
+            retry_chunks = _search(rewritten)
+            if retry_chunks and retry_chunks[0][1] > best_score:
+                top_chunks = retry_chunks
+                best_chunk, best_score = top_chunks[0]
+                search_question = rewritten
+    if best_score < _threshold():
         return _abstain(
             question,
             "I don't know. The documents do not contain this information.",
