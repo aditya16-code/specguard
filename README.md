@@ -91,7 +91,7 @@ flowchart LR
 
 ---
 
-![SpecGuard architecture](docs/architecture.png)
+![SpecGuard architecture](docs/architecture-v2.png)
 
 ## 3. Key Features
 
@@ -176,7 +176,7 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 
 ## 5. Evaluation — Measured, Not Claimed
 
-![Evaluation results](docs/evaluation.png)
+![Evaluation results](docs/evaluation-v2.png)
 
 ### 5.1 100-Question End-to-End Evaluation (Current System)
 
