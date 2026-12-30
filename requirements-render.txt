@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+gradio
+pydantic>=2
+groq
+google-genai
+python-dotenv
+rank-bm25
+numpy
+pypdf
+python-docx
+requests
+python-multipart
