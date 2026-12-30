@@ -19,7 +19,13 @@
 9. [Known Limitations](#9-known-limitations)
 10. [Status](#10-status)
 
-**Headline results (all measured, details in Section 5):** 92/100 vs ~74/100 naive baseline on a 100-question end-to-end eval (Groq `gpt-oss-20b` generation, Gemini Flash-Lite query translation) · retrieval Recall@3 81.4%, stale leakage 0/86 · 22 unit tests.
+**Headline results (all measured, details in Section 5):** accuracy **~74% → 92%** vs naive baseline on a 100-question end-to-end eval (Groq `gpt-oss-20b` generation, Gemini Flash-Lite query translation) · retrieval Recall@3 **72.1% → 81.4%**, stale leakage 0/86 · RAGAS faithfulness 0.96 · 22 unit tests.
+
+## Live Demo
+
+**Try it: https://specguard-3aif.onrender.com** (free tier — first load after inactivity can take about a minute to wake).
+
+The public demo runs the `demo-lite` branch: the same version filtering, document scoping, citation verification, two-layer abstention and guardrails, but with API embeddings (Jina) + Jina reranking and in-memory search so it fits Render's 512 MB free tier. The full local pipeline on `main` (MiniLM embeddings + cross-encoder reranking + PostgreSQL/pgvector) is what the evaluation numbers below were measured on. Demo uploads are password-gated and reset on restart.
 
 ---
 
@@ -137,7 +143,11 @@ not touch the database: chunk sync into pgvector happens once in the
 FastAPI lifespan, through a connection pool, with an in-memory vector
 fallback so tests run without Postgres.
 
-### 3.10 Two-Layer Abstention
+### 3.10 Guardrails, Document Scoping and Live Demo
+
+Every question first passes guardrails (`app/guardrails.py`): prompt-injection patterns, unsafe-content filtering and a 20 questions/minute rate limit; 5/5 adversarial test prompts are blocked before retrieval. An optional `doc_id` scope filters the search pool to one document **before** retrieval (API field and demo dropdown), so similar documents cannot mix. The Gradio demo shows VERIFIED/ABSTAINED status, document version, rerank score, latency and the exact quoted citation; on abstention it suggests a clearer phrasing in the input placeholder instead of silently rewriting the question. Password-gated ingestion hot-reloads the index without a restart.
+
+### 3.11 Two-Layer Abstention
 
 Layer 1: reranker threshold before the LLM call — saves cost and blocks unrelated questions. Layer 2: the LLM's `answerable` flag after reading the sections — blocks similar-looking questions whose answer is absent (for example, maternity leave asked against a leave policy that does not cover it). Abstention is a feature, not a failure.
 
@@ -173,12 +183,14 @@ Layer 1: reranker threshold before the LLM call — saves cost and blocks unrela
 
 | System | Score |
 |---|---|
-| Naive RAG baseline | ~74/100 (see scoring note) |
-| SpecGuard | **92/100** |
+| Naive RAG baseline | ~74/100 = **~74%** (see scoring note) |
+| SpecGuard | **92/100 = 92%** |
+
+That is **+18 percentage points** over the baseline on identical questions and the identical generation model.
 
 Scoring note: the baseline abstained correctly on 16 of 20 unanswerable questions but in different wording ("the document does not mention..."), which strict string scoring counted as failures (~58/100 strict). The ~74 figure counts those correct refusals, verified by reading the outputs. SpecGuard's 8 misses: Hinglish translation variance, English typos (translation is skipped for English-looking questions by design), one notice-period false answer, and document-mixing between sample and real SOPs.
 
-Hinglish handling was measured during development: batch 1 improved 17/25 → 21/25 (query expansion also applied in the reranker) → 24/25 on the larger model, 22/25 on the final `gpt-oss-20b` configuration. Dictionary expansion alone was a temporary fix; query translation is the general solution.
+Hinglish handling was measured during development: batch 1 improved **68% → 84%** (17/25 → 21/25, query expansion also applied in the reranker) → 96% on the larger model, **88%** (22/25) on the final `gpt-oss-20b` configuration. Dictionary expansion alone was a temporary fix; query translation is the general solution.
 
 Reproduce: `python -m app.eval100 0 25` and `python -m app.baseline100 0 25` (batches of 25 for free-tier limits).
 
@@ -362,4 +374,4 @@ Evaluation scripts call Groq/Gemini and are paced for free-tier rate limits (Gro
 
 ## 10. Status
 
-Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 22 unit tests. RAGAS (30 questions, judge `gemini-3.1-flash-lite`): faithfulness 0.9600, context precision 0.8833, context recall 0.9667. Average latency 1.92s over 10 questions. Guardrails: prompt-injection/unsafe/rate-limit checks block 5/5 adversarial test prompts (verified=false). Document scoping: optional `doc_id` filters retrieval to one document before search (API + demo dropdown).
+Full pipeline working end to end: ingestion → version filter → parent-child chunking → hybrid search → reranking → LLM generation → verified citations → two-layer abstention → FastAPI → Docker. Measured: 92/100 vs ~74/100 naive baseline on the 100-question end-to-end eval (Groq generation, Gemini query translation), retrieval Recall@3 81.4% with 0/86 stale leakage, 22 unit tests. RAGAS (30 questions, judge `gemini-3.1-flash-lite`): faithfulness 0.9600, context precision 0.8833, context recall 0.9667. Average latency 1.92s over 10 questions. Guardrails: prompt-injection/unsafe/rate-limit checks block 5/5 adversarial test prompts (verified=false). Document scoping: optional `doc_id` filters retrieval to one document before search (API + demo dropdown). Live demo deployed on Render free tier (demo-lite branch, Jina API embeddings + reranking): https://specguard-3aif.onrender.com — all four preset scenarios (current version, historical as-of, Hinglish, abstention) verified working live.
