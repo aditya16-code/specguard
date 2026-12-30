@@ -49,7 +49,7 @@ def _client():
     global _gemini_client
     if _gemini_client is None:
         from google import genai
-        _gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        _gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"), http_options={"timeout": 15000})
     return _gemini_client
 
 
@@ -104,7 +104,7 @@ def embed_texts(texts):
         # Cache is saved per batch, so progress survives a failure.
         total_batches = (len(missing) + 49) // 50
         for start in range(0, len(missing), 50):
-            print(f"Embedding batch {start // 50 + 1}/{total_batches}...")
+            print(f"Embedding batch {start // 50 + 1}/{total_batches}...", flush=True)
             batch = missing[start:start + 50]
             for attempt in range(3):
                 try:
@@ -118,8 +118,9 @@ def embed_texts(texts):
                 except Exception as error:
                     if "429" not in str(error) or attempt == 2:
                         raise
-                    print("Embedding rate limit, waiting 60s...")
-                    time.sleep(60)
+                    wait = 60 if len(missing) > 10 else 3
+                    print(f"Embedding rate limit, waiting {wait}s...", flush=True)
+                    time.sleep(wait)
             vectors = _normalize([e.values for e in response.embeddings])
             for text, vector in zip(batch, vectors):
                 cache[_text_key(text)] = vector

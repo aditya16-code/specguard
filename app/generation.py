@@ -14,10 +14,10 @@ from app import retrieval
 from app.retrieval import available_doc_ids, embed_texts, hybrid_search, last_timings, rerank
 
 load_dotenv()
-llm_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+llm_client = Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=30.0, max_retries=1)
 LLM_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 TRANSLATION_MODEL = os.getenv("GEMINI_TRANSLATION_MODEL", "gemini-3.5-flash-lite")
-gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"), http_options={"timeout": 15000})
 # Layer-1 abstention thresholds: API rerankers and cosine fallback use
 # different score scales, so they never share one threshold.
 ABSTENTION_THRESHOLD = float(os.getenv("ABSTENTION_THRESHOLD", "0.42"))
